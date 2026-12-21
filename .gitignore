@@ -1,0 +1,28 @@
+# Vídeos e saídas geradas (podem ser grandes)
+exports/
+recordings/
+projects/
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.m4v
+*.wav
+*.mp3
+
+# Logs e estado local
+*.log
+watch-processed.json
+
+# Repos clonados: mantemos o código, mas não o .git aninhado
+repos/**/.git/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Dados WebView2
+WebView2Data/

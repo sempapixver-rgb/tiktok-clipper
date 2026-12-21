@@ -1,0 +1,61 @@
+﻿=========================================================
+ENTENDI O QUE VOCE QUER (resumo)
+=========================================================
+Voce envia UM video -> o app faz TUDO:
+1. Acha partes interessantes (falas com gancho/pergunta/numero/palavras-chave).
+2. Faz cortes inteligentes desses trechos + continuacoes/partes do mesmo video.
+3. Formata tudo para TikTok (1080x1920 / 9:16).
+4. Gera legendas SRT em varios idiomas (pt/en/es), traduz e queima a legenda no video.
+5. Cria narracao neural natural em voz feminina (Francisca, pt-BR) e mistura no clipe.
+6. Cria titulo/legenda e #hashtags automaticamente.
+7. Prepara a publicacao e, se autorizado (token TikTok de teste), publica sozinho.
+
+COMO USAR AGORA (no PC)
+=========================================================
+1) Rode 1 vez:  setup.bat
+   (instala dependencias de legenda/traducao; edge-tts ja esta instalado)
+
+2) LOGIN NO TIKTOK DENTRO DO APP:
+   - TikTokClipper.bat -> opcao 6 (Abrir login do TikTok dentro do app)
+   - ou painel web (opcao 5) -> botao "Abrir login do TikTok (dentro do app)"
+   - ou abra: LOGIN-TIKTOK.bat
+   - A janela usa WebView2; se falhar, abre Chrome em modo --app
+   - BARRA NO TOPO da janela TikTok: Voltar, Avancar, Recarregar,
+     Login, Upload, Menu do App, Voltar ao Menu, Fechar.
+   - "Menu do App" abre todas as opcoes sem fechar o TikTok.
+   - "Voltar ao Menu" fecha a janela TikTok e volta ao menu.
+   - Link oficial: https://www.tiktok.com/login?lang=pt-BR
+   - Upload: https://www.tiktok.com/upload?lang=pt-BR
+   - API/token: https://developers.tiktok.com/login
+   (O app nao pede sua senha; a pagina e a oficial do TikTok)
+
+3) Arraste seu video para:  UM-CLICK.bat
+
+4) VIDEO DA PASTA 'Videos TikTok' (area de trabalho):
+   - TikTokClipper.bat -> opcao 8 (escolhe um ou 't' para todos)
+   - ou painel web -> botao "Carregar videos da pasta Videos TikTok"
+
+5) MODO AUTOMATICO (voce so coloca o video na pasta):
+   - TikTokClipper.bat -> opcao 10
+   - ou painel web -> botao "Modo automatico"
+   - O app vigilancia C:\Users\GOOLD BEER\Desktop\Videos TikTok e processa
+     cada video novo sozinho: cortes -> legendas -> narração -> hashtags -> publicacao.
+
+6) ATIVAR PUBLICACAO AUTOMATICA:
+   - TikTokClipper.bat -> opcao 9 (ativa/desativa)
+   - ou painel web -> botao "Ativar/desativar publicacao automatica"
+   - Abra TikTok for Developers, crie app, gere token com escopo video.publish.
+   - No PowerShell:  $env:TIKTOK_ACCESS_TOKEN = "SEU_TOKEN"
+   - Sem token, o app gera tudo e abre o Upload DENTRO do app (nao externo).
+
+ONDE FICAM OS ARQUIVOS
+=========================================================
+C:\Users\GOOLD BEER\Desktop\Videos TikTok\tiktok-clipper\exports\<nome>-<data>\
+  - clipes prontos (.mp4)
+  - clipes com narração (*-nar.mp4)
+  - narration.mp3 (voz neural feminina)
+  - legendas (.srt por idioma)
+  - caption.txt (legenda + #hashtags automaticas)
+  - project.json, clips-plan.json, subtitles-manifest.json
+
+OBS: e para conteudo seu/autorizado (nao para filmes protegidos).

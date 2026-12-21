@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TikTok Clipper - App Local</title>
+  <style>
+    :root { --bg:#0f1115; --card:#171a21; --muted:#9aa4b2; --text:#eef2f7; --accent:#ff4d6d; --line:#2a2f3a; }
+    *{box-sizing:border-box} body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:linear-gradient(180deg,#0f1115,#121826);color:var(--text)}
+    .wrap{max-width:1100px;margin:0 auto;padding:24px}
+    h1{margin:0 0 6px;font-size:28px} p{color:var(--muted)}
+    .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+    .card{background:rgba(23,26,33,.95);border:1px solid var(--line);border-radius:14px;padding:16px}
+    h2{font-size:16px;margin:0 0 12px}
+    label{display:block;font-size:13px;color:#c9d3df;margin:10px 0 6px}
+    input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #333a47;background:#0f131a;color:var(--text)}
+    textarea{min-height:72px;resize:vertical}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+    button{border:0;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:600}
+    .primary{background:var(--accent);color:white}
+    .secondary{background:#2a3140;color:#fff}
+    pre{white-space:pre-wrap;background:#0b0e13;border:1px solid #2a2f3a;border-radius:10px;padding:12px;color:#d9e3ef;min-height:120px}
+    .small{font-size:12px;color:var(--muted)}
+    .agent{border:1px solid #2e3644;border-radius:10px;padding:10px;margin-bottom:10px;background:#121722}
+    .agent b{display:block;margin-bottom:4px}
+    .badge{display:inline-block;background:#2a3140;padding:3px 8px;border-radius:999px;font-size:11px;color:#d8e0ea;margin-left:6px}
+    .links{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
+    .linkbtn{display:inline-block;text-decoration:none;border-radius:10px;padding:10px 14px;font-weight:600;background:var(--accent);color:#fff}
+    .linkbtn.alt{background:#2a3140;color:#fff}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>TikTok Clipper <span class="badge">Local</span></h1>
+    <p>App para <b>gravar seu próprio app/conteúdo autorizado</b>, cortar e exportar clipes no formato TikTok (9:16). O processamento é feito pelos scripts PowerShell + FFmpeg na sua máquina.</p>
+
+    <div class="card" style="margin-bottom:16px">
+      <h2>Login TikTok (abrir no navegador)</h2>
+      <p class="small">Entre na sua conta de teste no site oficial do TikTok. Para publicar por API, depois gere o token em TikTok for Developers.</p>
+      <div class="links">
+        <a class="linkbtn" href="/login">Abrir login do TikTok (dentro do app)</a>
+        <a class="linkbtn alt" href="/upload">Abrir Upload do TikTok</a>
+        <a class="linkbtn alt" href="/developers">TikTok for Developers (token/API)</a>
+        <a class="linkbtn alt" href="/menu">Abrir menu completo do app</a>
+      </div>
+      <div class="links">
+        <a class="linkbtn" href="/videos">Carregar vídeos da pasta "Videos TikTok"</a>
+        <a class="linkbtn alt" href="/watch">Modo automático (processa vídeos novos sozinho)</a>
+        <a class="linkbtn alt" href="/publish">Ativar/desativar publicação automática</a>
+      </div>
+      <p class="small">Todas as páginas do TikTok abrem dentro do app. Links oficiais: tiktok.com e developers.tiktok.com. O app não pede sua senha.</p>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1) Configurar gravação/cortes</h2>
+        <label>Nome do projeto</label>
+        <input id="name" value="meu-app" />
+
+        <div class="row">
+          <div>
+            <label>Modo</label>
+            <select id="mode">
+              <option value="none">Usar vídeo já gravado (Input)</option>
+              <option value="desktop">Gravar tela inteira</option>
+              <option value="window">Gravar janela (título)</option>
+              <option value="region">Gravar região fixa</option>
+            </select>
+          </div>
+          <div>
+            <label>Duração da gravação (segundos, 0 = manual)</label>
+            <input id="recordDuration" type="number" value="30" min="0" />
+          </div>
+        </div>
+
+        <label>Título da janela (se modo janela)</label>
+        <input id="windowTitle" placeholder="Ex.: Meu App" />
+
+        <div class="row">
+          <div><label>X (região)</label><input id="x" type="number" value="0" /></div>
+          <div><label>Y (região)</label><input id="y" type="number" value="0" /></div>
+        </div>
+        <div class="row">
+          <div><label>Largura captura (região)</label><input id="cw" type="number" value="720" /></div>
+          <div><label>Altura captura (região)</label><input id="ch" type="number" value="1280" /></div>
+        </div>
+
+        <label>Arquivo de entrada (se usar vídeo já gravado)</label>
+        <input id="input" placeholder="Ex.: recordings\gravacao.mp4" />
+
+        <div class="row">
+          <div><label>Duração de cada clipe (segundos)</label><input id="clipSeconds" type="number" value="20" min="1" /></div>
+          <div><label>Máx. de clipes (0 = todos)</label><input id="maxClips" type="number" value="0" min="0" /></div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>Ajuste no formato 9:16</label>
+            <select id="fit">
+              <option value="pad">Pad (sem cortar, com bordas)</option>
+              <option value="crop">Crop (preenche a tela)</option>
+            </select>
+          </div>
+          <div>
+            <label>Início (para referência)</label>
+            <input id="start" value="00:00:00" />
+          </div>
+        </div>
+
+        <label>Texto rápido no primeiro clipe (opcional)</label>
+        <input id="text" placeholder="Ex.: Novo recurso no meu app" />
+
+        <div class="btns">
+          <button class="primary" onclick="generateCommand()">Gerar comando automático</button>
+          <button class="secondary" onclick="copyCommand()">Copiar comando</button>
+        </div>
+        <p class="small">Este app local gera o comando pronto. A execução automática total do botão no navegador é limitada; rode o comando no PowerShell (ou use o script <code>auto.ps1</code>).</p>
+      </div>
+
+      <div class="card">
+        <h2>2) Agentes (assistentes do fluxo)</h2>
+        <div class="agent"><b>Agente Gravador</b><span class="small">Define o modo de captura (tela/janela/região) e grava o vídeo do seu app.</span></div>
+        <div class="agent"><b>Agente de Cortes</b><span class="small">Quebra a gravação em clipes curtos (ex.: 15-30s) no formato TikTok 9:16.</span></div>
+        <div class="agent"><b>Agente de Legenda/CTA</b><span class="small">Gera legendas em pt/en/es, título e hashtags; edite <code>caption.txt</code>/<code>hashtags.txt</code> no projeto gerado.</span></div>
+        <div class="agent"><b>Agente Narrador</b><span class="small">Assiste aos frames e à transcrição, escreve a narração detalhada e gera voz neural feminina (Francisca, pt-BR).</span></div>
+        <div class="agent"><b>Agente de Publicação</b><span class="small">Abre o TikTok dentro do app ou publica sozinho se você ativar a opção 9 e configurar o token da API oficial.</span></div>
+
+        <h2 style="margin-top:14px">3) Comando gerado</h2>
+        <pre id="cmd">Clique em "Gerar comando automático".</pre>
+
+        <h2>4) O que o comando faz</h2>
+        <pre id="steps">- Grava (se escolhido) ou usa vídeo existente
+- Gera clipes em 9:16
+- Aplica texto opcional no primeiro clipe
+- Cria pasta do projeto com caption.txt, hashtags.txt e project.json</pre>
+      </div>
+    </div>
+  </div>
+
+<script>
+function q(id){ return document.getElementById(id).value.trim(); }
+function generateCommand(){
+  const mode = q('mode');
+  const name = q('name') || 'projeto';
+  const input = q('input');
+  const windowTitle = q('windowTitle');
+  const recordDuration = q('recordDuration') || '0';
+  const clipSeconds = q('clipSeconds') || '20';
+  const maxClips = q('maxClips') || '0';
+  const fit = q('fit') || 'pad';
+  const text = q('text').replace(/"/g,'\\"');
+  const x=q('x')||'0', y=q('y')||'0', cw=q('cw')||'1080', ch=q('ch')||'1920';
+
+  let cmd = `powershell -ExecutionPolicy Bypass -File .\\auto.ps1 -Name "${name}" -RecordMode ${mode} -RecordDuration ${recordDuration} -ClipSeconds ${clipSeconds} -MaxClips ${maxClips} -Fit ${fit} -X ${x} -Y ${y} -CaptureWidth ${cw} -CaptureHeight ${ch}`;
+  if (mode !== 'none' && windowTitle) cmd += ` -WindowTitle "${windowTitle.replace(/"/g,'\\"')}"`;
+  if (input) cmd += ` -VideoPath "${input.replace(/"/g,'\\"')}"`;
+  if (text) cmd += ` -Text "${text}"`;
+
+  document.getElementById('cmd').textContent = cmd;
+}
+async function copyCommand(){
+  const t = document.getElementById('cmd').textContent;
+  try { await navigator.clipboard.writeText(t); alert('Comando copiado!'); }
+  catch { alert('Não foi possível copiar automaticamente. Copie manualmente.'); }
+}
+generateCommand();
+</script>
+</body>
+</html>

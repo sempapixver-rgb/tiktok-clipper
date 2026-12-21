@@ -1,0 +1,6 @@
+# video-understanding output folders
+*_understand/
+# transient
+.DS_Store
+# BYOK keys — never commit
+.env
