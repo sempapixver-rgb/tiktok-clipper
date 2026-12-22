@@ -4,9 +4,10 @@
 
 $ErrorActionPreference = 'Stop'
 
-# Seguranca: apenas URLs oficiais do TikTok.
-if ($Url -notmatch '^https://([a-z0-9-]+\.)*tiktok\.com/') {
-  throw "URL invalida. Somente sites oficiais do TikTok sao permitidos."
+# Seguranca: apenas URLs oficiais do TikTok ou o painel local do proprio app.
+if ($Url -notmatch '^https://([a-z0-9-]+\.)*tiktok\.com/' -and
+    $Url -notmatch '^http://localhost:\d{2,5}/') {
+  throw "URL invalida. Somente sites oficiais do TikTok ou o painel local do app sao permitidos."
 }
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -146,7 +147,9 @@ if ($webviewDll) {
     $form.Add_Shown({
       try {
         # Pasta de dados explicita: a pasta padrao do WebView2 causa E_ACCESSDENIED neste PC.
-        $userData = Join-Path $env:LOCALAPPDATA 'TikTokClipper\WebView2Data'
+        # Cada instancia (TikTok vs painel local) usa um perfil proprio para nao travar.
+        $profileName = if ($Url -match '^http://localhost:') { 'WebView2Data-Painel' } else { 'WebView2Data' }
+        $userData = Join-Path $env:LOCALAPPDATA ("TikTokClipper\{0}" -f $profileName)
         New-Item -ItemType Directory -Force -Path $userData | Out-Null
         $webviewEnv = [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::CreateAsync($null, $userData, $null).GetAwaiter().GetResult()
         $web.EnsureCoreWebView2Async($webviewEnv).GetAwaiter().GetResult()
