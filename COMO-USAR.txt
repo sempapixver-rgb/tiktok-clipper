@@ -12,6 +12,10 @@ Voce envia UM video -> o app faz TUDO:
 
 COMO USAR AGORA (no PC)
 =========================================================
+0) ATALHO NA AREA DE TRABALHO: "TikTok Clipper"
+   - Clique duplo abre o painel e o TikTok dentro da janela do app
+     (sem console e sem navegador externo). Primeira abertura pode levar ~20s.
+
 1) Rode 1 vez:  setup.bat
    (instala dependencias de legenda/traducao; edge-tts ja esta instalado)
 
