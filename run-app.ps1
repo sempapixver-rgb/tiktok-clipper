@@ -20,7 +20,10 @@ try {
 
 Write-Host "TikTok Clipper App rodando em $prefix" -ForegroundColor Green
 Write-Host "Pressione Ctrl+C para parar." -ForegroundColor Yellow
-Start-Process $prefix
+# Abre o painel DENTRO da janela nativa do app (WebView2), nunca no navegador padrao.
+$psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$login = Join-Path $root 'Login-TikTok.ps1'
+Start-Process $psExe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Url "{1}"' -f $login, $prefix) | Out-Null
 
 function Get-ContentType([string]$path) {
   switch ([System.IO.Path]::GetExtension($path).ToLower()) {
