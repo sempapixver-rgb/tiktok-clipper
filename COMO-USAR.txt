@@ -19,7 +19,8 @@ COMO USAR AGORA (no PC)
    - TikTokClipper.bat -> opcao 6 (Abrir login do TikTok dentro do app)
    - ou painel web (opcao 5) -> botao "Abrir login do TikTok (dentro do app)"
    - ou abra: LOGIN-TIKTOK.bat
-   - A janela usa WebView2; se falhar, abre Chrome em modo --app
+   - A janela usa WebView2 nativa do app; se falhar, mostra erro interno
+     e NAO abre navegador externo
    - BARRA NO TOPO da janela TikTok: Voltar, Avancar, Recarregar,
      Login, Upload, Menu do App, Voltar ao Menu, Fechar.
    - "Menu do App" abre todas as opcoes sem fechar o TikTok.
@@ -54,6 +55,7 @@ C:\Users\GOOLD BEER\Desktop\Videos TikTok\tiktok-clipper\exports\<nome>-<data>\
   - clipes prontos (.mp4)
   - clipes com narração (*-nar.mp4)
   - narration.mp3 (voz neural feminina)
+  - understanding.md + narration.md + transcript.srt + frames/ (Agente Narrador)
   - legendas (.srt por idioma)
   - caption.txt (legenda + #hashtags automaticas)
   - project.json, clips-plan.json, subtitles-manifest.json

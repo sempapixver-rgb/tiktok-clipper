@@ -12,7 +12,11 @@ import edge_tts
 
 
 def limpar_texto(texto: str) -> str:
+    # Remove cabecalhos markdown, hashtags, marcadores de cena/timestamp
+    # ([00:00:00 | cena frame.jpg]) e metadados do roteiro do narrador.
     texto = re.sub(r"(?m)^\s*#.*$", "", texto)
+    texto = re.sub(r"(?m)^\s*\[[^\]]*\]\s*$", "", texto)
+    texto = re.sub(r"(?m)^\s*V[ií]deo:.*$", "", texto)
     texto = re.sub(r"#\w+", "", texto)
     texto = re.sub(r"\s+", " ", texto).strip()
     return texto or "Vídeo cortado para o TikTok."

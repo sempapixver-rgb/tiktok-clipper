@@ -58,6 +58,25 @@ if (-not $NoSubtitles) {
   Write-Host "=== ETAPA 2/5: Legendas (pulado) ===" -ForegroundColor DarkGray
 }
 
+# Entendimento detalhado do video (Agente Narrador): frames timestampados +
+# transcricao completa -> understanding.md + narration.md (roteiro detalhado).
+$understandingOk = $false
+if ($config.narration -and $config.narration.enabled -and -not $NoNarration) {
+  $understandTool = Join-Path $root 'tools_understand_video.py'
+  if (Test-Path $understandTool) {
+    Write-Host "=== ETAPA 2.5/5: Entendimento do video (frames + transcricao) ===" -ForegroundColor Cyan
+    try {
+      . (Join-Path $root 'resolve-python.ps1')
+      $pyU = Resolve-PythonExe
+      & $pyU $understandTool --video $VideoPath --out-dir $projectDir 2>&1 | ForEach-Object { Write-Host $_ }
+      $understandingOk = (Test-Path (Join-Path $projectDir 'narration.md'))
+      if ($understandingOk) { Write-Host "Roteiro detalhado gerado: narration.md" -ForegroundColor Green }
+    } catch {
+      Write-Host "Aviso: entendimento detalhado indisponivel: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+  }
+}
+
 Write-Host "=== ETAPA 3/5: Titulo + #hashtags automaticas ===" -ForegroundColor Cyan
 $manifestPath = Join-Path $projectDir 'subtitles-manifest.json'
 $caption = "Novo video com cortes inteligentes #fyp #viral #tiktok"
@@ -119,7 +138,7 @@ if ($narrationFile) {
 $meta = [ordered]@{
   name=$Name; createdAt=(Get-Date).ToString('s'); source=$VideoPath; mode=$Mode; clipSeconds=$ClipSeconds
   format='1080x1920'; sourceLanguage=$SourceLang; subtitleLanguages=@($SubtitleLangs.Split(',')|%{$_.Trim()}|?{$_}); burnedSubtitleLanguage=$BurnLang
-  narrationFile=if($narrationFile){[System.IO.Path]::GetFileName($narrationFile)}else{$null}; narrationVoice=if($config.narration){$config.narration.voice}else{$null}; narrationVolume=if($config.narration){$config.narration.volume}else{$null}
+  narrationFile=if($narrationFile){[System.IO.Path]::GetFileName($narrationFile)}else{$null}; narrationVoice=if($config.narration){$config.narration.voice}else{$null}; narrationVolume=if($config.narration){$config.narration.volume}else{$null}; narrationScript=if($understandingOk){'narration.md'}else{$null}; understandingFile=if($understandingOk){'understanding.md'}else{$null}
   clips=$finalClips; publishTargets=$targets; captionFile='caption.txt'; hashtagsFile='hashtags.txt'
   plan='clips-plan.json'; subtitlesManifest=if(Test-Path $manifestPath){'subtitles-manifest.json'}else{$null}
   status='ready'; note='Conteudo proprio/autorizado. Publique com sua autorizacao.'

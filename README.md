@@ -56,6 +56,7 @@ powershell -ExecutionPolicy Bypass -File .\one-click.ps1 -VideoPath "C:\caminho\
 - Coloque o video em `C:/Users/<usuario>/Desktop/Videos TikTok`.
 - Menu opcao `10` (ou botao no painel web): o app detecta arquivos novos e roda cortes -> legendas -> narracao -> hashtags -> publicacao (se ativada na opcao 9).
 - O Agente Narrador (`.opencode/agents/narrador.md`) cruza frames e transcricao para escrever uma narracao detalhada; a voz e gerada por `tools_edge_tts.py` com `pt-BR-FranciscaNeural` (feminina, natural). Se edge-tts falhar, usa voz feminina local do Windows como fallback.
+- A etapa 2.5 (`tools_understand_video.py`) e automatica: extrai frames timestampados + transcricao completa e grava `understanding.md`, `transcript.srt` e `narration.md` no projeto; `narrate.ps1` usa `narration.md` como roteiro (marcacoes de cena sao removidas antes da sintese).
 - O entendimento do video usa a skill/repo `video-understanding` em `repos/`.
 
 ## Carregar vídeos da pasta "Videos TikTok" (Área de Trabalho)
@@ -71,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File .\one-click.ps1 -VideoPath "C:\caminho\
 - A janela do TikTok tem uma **barra no topo** com: `← Voltar`, `→ Avançar`, `⟳ Recarregar`, `Login TikTok`, `Upload`, `☰ Menu do App`, `Voltar ao Menu` e `✕ Fechar`.
 - `Menu do App` abre o menu completo em outra janela **sem fechar** o TikTok. `Voltar ao Menu` fecha a janela do TikTok e abre o menu.
 - Atalho direto: `LOGIN-TIKTOK.bat` (chama `Login-TikTok.ps1`, que abre a janela interna).
-- Se WebView2 falhar, o app abre o Chrome em modo `--app` (janela sem barra de navegador, parecendo app).
+- **Sem fallback externo:** o TikTok abre exclusivamente na janela WebView2 do app. Se o WebView2 falhar, o app exibe o erro internamente e nao abre Chrome/Edge/navegador padrao.
 - Link oficial: https://www.tiktok.com/login?lang=pt-BR
 - Upload manual: https://www.tiktok.com/upload?lang=pt-BR
 - API/token de teste: https://developers.tiktok.com/login

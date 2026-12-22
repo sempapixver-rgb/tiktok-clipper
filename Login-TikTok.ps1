@@ -39,21 +39,7 @@ function Find-WebView2WinForms {
   return $null
 }
 
-function Open-ChromeAppWindow {
-  param([string]$TargetUrl)
-  $candidates = @(
-    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
-    "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
-    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
-  )
-  foreach ($c in $candidates) {
-    if ($c -and (Test-Path $c)) {
-      Start-Process $c -ArgumentList @("--app=$TargetUrl", "--window-size=1100,820", "--window-position=center,center")
-      return $true
-    }
-  }
-  return $false
-}
+# Sem fallback de navegador externo: TikTok abre somente na janela WebView2 do app.
 
 function New-ToolButton {
   param([string]$Text, [int]$Width = 92)
@@ -196,17 +182,10 @@ if ($webviewDll) {
     $usedEmbedded = $true
     [System.Windows.Forms.Application]::Run($form)
   } catch {
-    Write-Host "WebView2 indisponivel, usando janela Chrome app: $($_.Exception.Message)" -ForegroundColor Yellow
-    $usedEmbedded = $false
+    # Sem fallback externo: o TikTok so abre dentro do app (janela WebView2).
+    $msg = "Nao foi possivel abrir a janela interna do app (WebView2): $($_.Exception.Message)`n`nVerifique o WebView2 Runtime e tente novamente. Nenhum navegador externo sera aberto."
+    Write-Host $msg -ForegroundColor Red
+    try { [System.Windows.Forms.MessageBox]::Show($msg, 'TikTok Clipper - Erro interno', 'OK', 'Error') | Out-Null } catch {}
+    exit 1
   }
-}
-
-if (-not $usedEmbedded) {
-  if (Open-ChromeAppWindow -TargetUrl $Url) {
-    Write-Host 'Abrindo login do TikTok em janela de app (Chrome --app).' -ForegroundColor Cyan
-  } else {
-    Write-Host 'Abrindo login do TikTok no navegador padrao.' -ForegroundColor Cyan
-    Start-Process $Url
-  }
-  Write-Host 'Digite seus dados somente na pagina oficial tiktok.com.' -ForegroundColor Yellow
 }

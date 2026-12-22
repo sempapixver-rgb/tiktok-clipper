@@ -9,6 +9,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
+# Prioriza o roteiro detalhado do Agente Narrador quando existir.
+$narrationScript = Join-Path (Split-Path -Parent $TextFile) 'narration.md'
+if (-not $ForceSapi -and (Test-Path $narrationScript)) {
+  $TextFile = $narrationScript
+}
 if (-not (Test-Path $TextFile)) { throw "Arquivo de texto nao encontrado: $TextFile" }
 if (-not $OutputAudio) { $OutputAudio = Join-Path (Split-Path -Parent $TextFile) 'narration.mp3' }
 
@@ -37,6 +42,8 @@ try {
   $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
   $text = Get-Content $TextFile -Raw
   $text = [regex]::Replace($text, '(?m)^\s*#.*$', '')
+  $text = [regex]::Replace($text, '(?m)^\s*\[[^\]]*\]\s*$', '')
+  $text = [regex]::Replace($text, '(?m)^\s*V[ií]deo:.*$', '')
   $text = [regex]::Replace($text, '#\w+', '')
   $text = [regex]::Replace($text, '\s+', ' ').Trim()
   if (-not $text) { $text = 'Video cortado para o TikTok.' }

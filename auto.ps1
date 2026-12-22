@@ -117,6 +117,23 @@ if (-not $NoSubtitles) {
 }
 
 # Step 5: publish pack / metadata
+# Entendimento detalhado do video (Agente Narrador): frames + transcricao.
+$understandingOk = $false
+if ($config.narration -and $config.narration.enabled -and -not $NoNarration) {
+  $understandTool = Join-Path $root 'tools_understand_video.py'
+  if (Test-Path $understandTool) {
+    Write-Host "=== ETAPA 4.4/6: Entendimento do video (frames + transcricao) ===" -ForegroundColor Cyan
+    try {
+      $pyU = Resolve-Python
+      & $pyU $understandTool --video $source --out-dir $projectDir 2>&1 | Out-Null
+      $understandingOk = (Test-Path (Join-Path $projectDir 'narration.md'))
+      if ($understandingOk) { Write-Host "Roteiro detalhado gerado: narration.md" -ForegroundColor Green }
+    } catch {
+      Write-Host "Aviso: entendimento detalhado indisponivel: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+  }
+}
+
 Write-Host "=== ETAPA 5/6: Criando pacote de publicacao ===" -ForegroundColor Cyan
 $metaFile = Join-Path $projectDir 'project.json'
 $manifestFile = Join-Path $projectDir 'subtitles-manifest.json'
