@@ -28,12 +28,13 @@
     "pollSeconds": 15
   },
   "publish": {
-    "enabled": false,
-    "mode": "draft",
+    "enabled": true,
+    "mode": "direct",
     "provider": "tiktok_official_api",
-    "requireConfirmation": true,
-    "openUploadPage": true,
+    "requireConfirmation": false,
+    "openUploadPage": false,
     "privacyLevel": "SELF_ONLY",
-    "accessTokenEnv": "TIKTOK_ACCESS_TOKEN"
+    "accessTokenEnv": "TIKTOK_ACCESS_TOKEN",
+    "accessTokenFile": "./.tiktok_token"
   }
 }

@@ -28,7 +28,7 @@ O `<timestamp>` dos pacotes segue o formato usado por `auto.ps1`: `yyyyMMdd-HHmm
 - Não altere `.ps1`, `.py`, `config.json`, `app.html` ou `README.md` sem pedido explícito do usuário. Outro processo pode estar editando esses arquivos.
 - Resolva Python sempre com `. <root>\resolve-python.ps1; Resolve-PythonExe`. Resolva FFmpeg/FFprobe pelo `PATH` ou por `$env:LOCALAPPDATA\Microsoft\WinGet\Links\`.
 - Use somente conteúdo próprio ou autorizado. Não processe, narre ou publique material protegido sem permissão.
-- Publique por padrão como rascunho/privado. A rota normal é o upload manual na janela WebView2 do app; API oficial somente com token em variável de ambiente e confirmação do usuário. Nunca salve token/senha em arquivo.
+- Publique por padrão como `SELF_ONLY` (apenas o próprio criador). A publicação automática dos agentes usa a Content Posting API oficial com token salvo apenas neste PC em `.tiktok_token` ( ignorado pelo Git ) ou em `TIKTOK_ACCESS_TOKEN`; ligar/desligar em `publish.enabled` (menu opção 9). Nunca exponha o token em logs ou no repositório.
 - Ao final de execuções relevantes, registre em `HISTORICO.md` (quando permitido): data, nome do projeto, pacote, etapas e resultado.
 - Consulte `REPOSITORIOS.md` antes de adotar código de terceiros; respeite a licença de cada dependência.
 
@@ -40,6 +40,7 @@ O `<timestamp>` dos pacotes segue o formato usado por `auto.ps1`: `yyyyMMdd-HHmm
 - `hyperframes-dev.md` — implementação/render com HyperFrames
 - `tiktok-clipper.md` — operação do app local
 - `narrador.md` — "assiste" o vídeo por frames + SRT, escreve `narration.md` e gera `narration.mp3` com `pt-BR-FranciscaNeural`
+- `publicador.md` — publica automaticamente os clipes pela Content Posting API oficial (token salvo no app, privacidade `SELF_ONLY`, log em `publish-results.jsonl`)
 
 ## Skills disponíveis
 
@@ -53,4 +54,4 @@ O `<timestamp>` dos pacotes segue o formato usado por `auto.ps1`: `yyyyMMdd-HHmm
 2. Rode `auto.ps1` (ou grave em `recordings` com `record.ps1`).
 3. Para entendimento detalhado/narração autoral, use as skills em `projects/<nome>`.
 4. Clipes e metadados finais ficam em `exports/<nome>-<timestamp>`.
-5. Publique na janela WebView2 do app ou, com autorização, via `publish.ps1`.
+5. Os agentes publicam sozinhos via `publish.ps1` quando `publish.enabled=true` e o token está configurado (opção 11 / painel); se desativado ou sem token, a janela de Upload do TikTok abre dentro do app.

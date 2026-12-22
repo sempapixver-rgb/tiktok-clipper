@@ -26,3 +26,14 @@ venv/
 
 # Dados WebView2
 WebView2Data/
+WebView2Data-Painel/
+
+# Token de publicacao (nunca versionar)
+.tiktok_token
+
+# Arquivos temporarios de depuracao
+_nav-status.txt
+_debug_out.txt
+_debug_err.txt
+_painel_debug.out
+_painel_debug.err

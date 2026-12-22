@@ -25,7 +25,13 @@ $burnLang = if ($config.burnSubtitles) { $config.subtitleBurnLanguage } else { '
 if (-not $burnLang) { $burnLang = 'pt' }
 $fit = if ($config.fit) { $config.fit } else { 'pad' }
 $clipSeconds = if ($config.clipSeconds) { [int]$config.clipSeconds } else { 20 }
-$autoPublish = [bool]($config.publish -and $config.publish.enabled)
+function Get-AutoPublish {
+  # Rele o config a cada ciclo: ativar/desativar no menu tem efeito imediato.
+  try {
+    $c = Get-Content $configPath -Raw | ConvertFrom-Json
+    return [bool]($c.publish -and $c.publish.enabled)
+  } catch { return $false }
+}
 
 function Save-State {
   $arr = @($processed | Where-Object { $_ } | Select-Object -Unique)
@@ -35,10 +41,11 @@ function Save-State {
 
 Write-Host "=== Modo automatico: vigilando '$folder' ===" -ForegroundColor Cyan
 Write-Host "Cada video novo: cortes -> legendas -> narração -> titulo/hashtags -> publicação." -ForegroundColor DarkGray
-Write-Host "Publicação automatica: $(if($autoPublish){'ATIVADA'}else{'desativada (use o menu, opcao 9)'})" -ForegroundColor DarkGray
+Write-Host "Publicação automatica: $(if(Get-AutoPublish){'ATIVADA'}else{'desativada (use o menu, opcao 9)'})" -ForegroundColor DarkGray
 Write-Host "Intervalo: $PollSeconds s. Ctrl+C para parar." -ForegroundColor DarkGray
 
 while ($true) {
+  $autoPublish = Get-AutoPublish
   $videos = @(Get-ChildItem -LiteralPath $folder -File -ErrorAction SilentlyContinue |
     Where-Object { $exts -contains $_.Extension.ToLowerInvariant() } |
     Sort-Object LastWriteTime -Descending)
@@ -60,6 +67,7 @@ while ($true) {
     Write-Host ""
     Write-Host "[Agente] Novo video: $($v.Name)" -ForegroundColor Cyan
     $params = @('-VideoPath', $v.FullName, '-Name', $name, '-Mode', 'both', '-ClipSeconds', $clipSeconds, '-Fit', $fit, '-SubtitleLangs', $subLangs, '-BurnLang', $burnLang)
+    if ($autoPublish) { $params += '-Publish' }
     & (Join-Path $root 'one-click.ps1') @params
 
     $processed += $key

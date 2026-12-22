@@ -51,6 +51,15 @@
         <a class="linkbtn alt" href="/publish">Ativar/desativar publicação automática</a>
       </div>
       <p class="small">Todas as páginas do TikTok abrem dentro do app. Links oficiais: tiktok.com e developers.tiktok.com. O app não pede sua senha.</p>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+        <h2>Publicação automática dos agentes</h2>
+        <p class="small" id="pubStatus">Status: carregando...</p>
+        <form action="/set-token" method="post" class="links" style="margin-top:8px">
+          <input type="password" name="token" placeholder="Cole o access token do TikTok (escopo video.publish)" style="flex:1;min-width:260px" />
+          <button class="linkbtn" type="submit">Salvar token</button>
+        </form>
+        <p class="small">Token salvo apenas neste PC (.tiktok_token, fora do Git). Privacidade padrão: SELF_ONLY; altere no menu opção 12.</p>
+      </div>
     </div>
 
     <div class="grid">
@@ -166,6 +175,15 @@ async function copyCommand(){
   catch { alert('Não foi possível copiar automaticamente. Copie manualmente.'); }
 }
 generateCommand();
+async function refreshPublishStatus(){
+  try {
+    const r = await fetch('/publish-status');
+    const d = await r.json();
+    const el = document.getElementById('pubStatus');
+    if (el) el.textContent = `Publicação automática: ${d.enabled ? 'ATIVADA' : 'DESATIVADA (opção 9)'} | Token: ${d.hasToken ? 'CONFIGURADO' : 'AUSENTE'} | Privacidade: ${d.privacyLevel || 'SELF_ONLY'} | Modo: ${d.mode || 'direct'}`;
+  } catch(e) {}
+}
+refreshPublishStatus();
 </script>
 </body>
 </html>

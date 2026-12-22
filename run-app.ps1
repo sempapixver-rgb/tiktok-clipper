@@ -50,6 +50,50 @@ while ($listener.IsListening) {
     $localPath = $req.Url.LocalPath.TrimStart('/')
     if ([string]::IsNullOrWhiteSpace($localPath)) { $localPath = 'app.html' }
 
+    if ($localPath -eq 'publish-status') {
+      $cfg = Get-Content (Join-Path $root 'config.json') -Raw | ConvertFrom-Json
+      $tokenFile = Join-Path $root '.tiktok_token'
+      $status = [ordered]@{
+        enabled = [bool]($cfg.publish -and $cfg.publish.enabled)
+        hasToken = [bool]$env:TIKTOK_ACCESS_TOKEN -or (Test-Path $tokenFile)
+        privacyLevel = if ($cfg.publish) { $cfg.publish.privacyLevel } else { 'SELF_ONLY' }
+        mode = if ($cfg.publish) { $cfg.publish.mode } else { 'direct' }
+      }
+      $bytes = [System.Text.Encoding]::UTF8.GetBytes(($status | ConvertTo-Json -Compress))
+      $res.ContentType = 'application/json; charset=utf-8'
+      $res.ContentLength64 = $bytes.Length
+      $res.OutputStream.Write($bytes, 0, $bytes.Length)
+      $res.Close()
+      continue
+    }
+
+    if ($localPath -eq 'set-token' -and $req.HttpMethod -eq 'POST') {
+      $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)
+      $body = $reader.ReadToEnd()
+      $reader.Close()
+      $token = ''
+      foreach ($part in $body.Split('&')) {
+        if ($part -match '^token=(.*)$') {
+          $token = [System.Uri]::UnescapeDataString($Matches[1]).Replace('+', ' ')
+        }
+      }
+      $token = $token.Trim()
+      $tokenPath = Join-Path $root '.tiktok_token'
+      $msg = if ($token) {
+        [System.IO.File]::WriteAllText($tokenPath, $token, (New-Object System.Text.UTF8Encoding($false)))
+        'Token salvo neste PC. Os agentes ja podem publicar automaticamente.'
+      } else {
+        'Token vazio. Nada foi salvo.'
+      }
+      $html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="refresh" content="2;url=/"></head><body style="font-family:Segoe UI;background:#0f1115;color:#eef2f7;padding:24px"><h2>' + $msg + '</h2><p>Voltando ao painel...</p></body></html>'
+      $bytes = [System.Text.Encoding]::UTF8.GetBytes($html)
+      $res.ContentType = 'text/html; charset=utf-8'
+      $res.ContentLength64 = $bytes.Length
+      $res.OutputStream.Write($bytes, 0, $bytes.Length)
+      $res.Close()
+      continue
+    }
+
     # In-app TikTok login/upload/developers: open official page in embedded window.
     $tiktokRoutes = @{
       'login'      = 'https://www.tiktok.com/login?lang=pt-BR'

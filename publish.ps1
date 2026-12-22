@@ -1,14 +1,15 @@
 ﻿param(
-  [Parameter(Mandatory=$true)][string]$ProjectDir
+  [Parameter(Mandatory=$true)][string]$ProjectDir,
+  [switch]$Force
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $config = Get-Content (Join-Path $root 'config.json') -Raw | ConvertFrom-Json
-if (-not $config.publish.enabled) {
-  Write-Host '[Publicação] Desativada no config.json (publish.enabled=false).' -ForegroundColor Yellow
+if (-not $config.publish.enabled -and -not $Force) {
+  Write-Host '[Publicação] Desativada (publish.enabled=false). Use a opcao 9 do menu para ativar.' -ForegroundColor Yellow
   exit 0
 }
-if ($config.publish.requireConfirmation) {
+if ($config.publish.requireConfirmation -and -not $Force) {
   $confirm = Read-Host 'Confirma publicação automática no TikTok com sua autorização? (digite SIM)'
   if ($confirm -ne 'SIM') { Write-Host 'Publicação cancelada.' -ForegroundColor Yellow; exit 0 }
 }
@@ -20,17 +21,59 @@ $meta = Get-Content $metaPath -Raw | ConvertFrom-Json
 $clips = @()
 if ($meta.publishTargets -and @($meta.publishTargets).Count -gt 0) { $clips = @($meta.publishTargets) } else { $clips = @($meta.clips) }
 if ($clips.Count -eq 0) { throw 'Nenhum clipe no projeto.' }
+
 $caption = ''
 if (Test-Path (Join-Path $ProjectDir 'caption.txt')) { $caption = Get-Content (Join-Path $ProjectDir 'caption.txt') -Raw }
-if (Test-Path (Join-Path $ProjectDir 'hashtags.txt')) { $caption = ($caption.Trim() + "
-" + (Get-Content (Join-Path $ProjectDir 'hashtags.txt') -Raw).Trim()).Trim() }
+if (Test-Path (Join-Path $ProjectDir 'hashtags.txt')) {
+  $caption = ($caption.Trim() + "`n" + (Get-Content (Join-Path $ProjectDir 'hashtags.txt') -Raw).Trim()).Trim()
+}
+
+$tokenFile = Join-Path $root '.tiktok_token'
+if ($config.publish.accessTokenFile) {
+  $candidate = $config.publish.accessTokenFile
+  if (-not [System.IO.Path]::IsPathRooted($candidate)) { $candidate = Join-Path $root $candidate }
+  $tokenFile = $candidate
+}
+$hasToken = [bool]$env:TIKTOK_ACCESS_TOKEN -or (Test-Path $tokenFile)
+if (-not $hasToken) {
+  $msg = '[Publicação] Token ausente: nenhum clipe foi publicado. Configure na opcao 11 do menu ou no painel web.'
+  Write-Host $msg -ForegroundColor Yellow
+  @{ ok=$false; step='auth'; error=$msg; clips=$clips.Count; time=(Get-Date).ToString('s') } |
+    ConvertTo-Json -Compress | Add-Content -Encoding UTF8 (Join-Path $ProjectDir 'publish-results.jsonl')
+  exit 2
+}
+
 $results = @()
+$mode = if ($config.publish.mode) { $config.publish.mode } else { 'direct' }
+$privacy = if ($config.publish.privacyLevel) { $config.publish.privacyLevel } else { 'SELF_ONLY' }
+$tokenEnv = if ($config.publish.accessTokenEnv) { $config.publish.accessTokenEnv } else { 'TIKTOK_ACCESS_TOKEN' }
+
 foreach ($clip in $clips) {
   $clipPath = Join-Path $ProjectDir $clip
-  Write-Host "Publicando: $clip" -ForegroundColor Cyan
-  $json = & $python (Join-Path $root 'tools_publish_tiktok.py') --video $clipPath --caption $caption --mode ($config.publish.mode) --privacy-level ($config.publish.privacyLevel) --token-env ($config.publish.accessTokenEnv)
-  $results += $json
-  Write-Host $json
+  if (-not (Test-Path $clipPath)) { Write-Host "Clipe ausente: $clip" -ForegroundColor Red; continue }
+  Write-Host "Publicando automaticamente: $clip" -ForegroundColor Cyan
+  $args = @(
+    (Join-Path $root 'tools_publish_tiktok.py'),
+    '--video', $clipPath,
+    '--caption', $caption,
+    '--mode', $mode,
+    '--privacy-level', $privacy,
+    '--token-env', $tokenEnv,
+    '--token-file', $tokenFile
+  )
+  $json = & $python @args 2>&1
+  $line = ($json | Out-String).Trim()
+  $ok = $false
+  try { $parsed = $line | ConvertFrom-Json; $ok = [bool]$parsed.ok } catch {}
+  $entry = [ordered]@{ ok=$ok; clip=$clip; time=(Get-Date).ToString('s'); result=$line }
+  $results += $entry
+  $entry | ConvertTo-Json -Compress -Depth 6 | Add-Content -Encoding UTF8 (Join-Path $ProjectDir 'publish-results.jsonl')
+  Write-Host ($(if($ok){'OK: '}else{'FALHA: '}) + $line) -ForegroundColor $(if($ok){'Green'}else{'Red'})
 }
-$results | Set-Content -Encoding UTF8 (Join-Path $ProjectDir 'publish-results.jsonl')
-Write-Host 'Publicação finalizada (ver publish-results.jsonl).' -ForegroundColor Green
+
+if ($results.Count -gt 0 -and ($results | Where-Object { $_.ok }).Count -eq $results.Count) {
+  Write-Host 'Todos os clipes foram publicados pelo agente.' -ForegroundColor Green
+  exit 0
+}
+Write-Host 'Alguns clipes nao foram publicados (veja publish-results.jsonl).' -ForegroundColor Yellow
+exit 1
