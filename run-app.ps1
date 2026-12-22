@@ -10,6 +10,10 @@ Set-Location $root
 $prefix = "http://localhost:$Port/"
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add($prefix)
+# Aceita tambem os enderecos IP locais: o WebView2 pode resolver localhost
+# para 127.0.0.1 ou ::1 e o HttpListener responde 400 se o prefixo nao bater.
+$listener.Prefixes.Add("http://127.0.0.1:$Port/")
+$listener.Prefixes.Add("http://[::1]:$Port/")
 
 try {
   $listener.Start()

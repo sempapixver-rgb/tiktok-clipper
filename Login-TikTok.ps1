@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 
 # Seguranca: apenas URLs oficiais do TikTok ou o painel local do proprio app.
 if ($Url -notmatch '^https://([a-z0-9-]+\.)*tiktok\.com/' -and
-    $Url -notmatch '^http://localhost:\d{2,5}/') {
+    $Url -notmatch '^http://(localhost|127\.0\.0\.1|\[::1\]):\d{2,5}/') {
   throw "URL invalida. Somente sites oficiais do TikTok ou o painel local do app sao permitidos."
 }
 
@@ -72,7 +72,11 @@ if ($webviewDll) {
     Add-Type -Path $webviewDll -ErrorAction Stop
 
     $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'TikTok Clipper - TikTok (dentro do app)'
+    $form.Text = if ($Url -match '^http://(localhost|127\.0\.0\.1|\[::1\])') {
+      'TikTok Clipper - Painel (dentro do app)'
+    } else {
+      'TikTok Clipper - TikTok (dentro do app)'
+    }
     $form.Width = 1200
     $form.Height = 860
     $form.StartPosition = 'CenterScreen'
@@ -144,37 +148,41 @@ if ($webviewDll) {
     $table.Controls.Add($status, 0, 2)
     $form.Controls.Add($table)
 
+    $web.add_CoreWebView2InitializationCompleted({
+      param($sender, $e)
+      try {
+        if (-not $e.IsSuccess) {
+          $lblUrl.Text = "Erro WebView2: $($e.InitializationException.Message)"
+          return
+        }
+        $web.CoreWebView2.add_NewWindowRequested({
+          param($s, $a)
+          try { $a.Handled = $true; $web.CoreWebView2.Navigate($a.Uri) } catch {}
+        })
+        $web.CoreWebView2.add_NavigationCompleted({
+          param($s, $a)
+          try {
+            $lblUrl.Text = $web.Source
+            $btnBack.Enabled = $web.CoreWebView2.CanGoBack
+            $btnForward.Enabled = $web.CoreWebView2.CanGoForward
+          } catch {}
+        })
+        $web.CoreWebView2.Navigate($Url)
+      } catch {
+        $lblUrl.Text = "Erro ao navegar: $($_.Exception.Message)"
+      }
+    })
     $form.Add_Shown({
       try {
         # Pasta de dados explicita: a pasta padrao do WebView2 causa E_ACCESSDENIED neste PC.
         # Cada instancia (TikTok vs painel local) usa um perfil proprio para nao travar.
-        $profileName = if ($Url -match '^http://localhost:') { 'WebView2Data-Painel' } else { 'WebView2Data' }
+        $profileName = if ($Url -match '^http://(localhost|127\.0\.0\.1|\[::1\])') { 'WebView2Data-Painel' } else { 'WebView2Data' }
         $userData = Join-Path $env:LOCALAPPDATA ("TikTokClipper\{0}" -f $profileName)
         New-Item -ItemType Directory -Force -Path $userData | Out-Null
         $webviewEnv = [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::CreateAsync($null, $userData, $null).GetAwaiter().GetResult()
-        $web.EnsureCoreWebView2Async($webviewEnv).GetAwaiter().GetResult()
-        try {
-          $web.CoreWebView2.Add_NewWindowRequested({
-            param($sender, $e)
-            try {
-              $e.Handled = $true
-              $web.CoreWebView2.Navigate($e.Uri)
-            } catch {}
-          })
-        } catch {}
-        try {
-          $web.CoreWebView2.NavigationCompleted += {
-            param($sender, $e)
-            try {
-              $lblUrl.Text = $web.Source
-              $btnBack.Enabled = $web.CoreWebView2.CanGoBack
-              $btnForward.Enabled = $web.CoreWebView2.CanGoForward
-            } catch {}
-          }
-        } catch {}
-        try { $web.CoreWebView2.Navigate($Url) } catch {
-          $lblUrl.Text = "Erro ao navegar: $($_.Exception.Message)"
-        }
+        # Nao bloquear a thread de UI: o evento CoreWebView2InitializationCompleted
+        # faz a navegacao quando o controle estiver pronto (sem deadlock).
+        $web.EnsureCoreWebView2Async($webviewEnv) | Out-Null
       } catch {
         $lblUrl.Text = "Erro WebView2: $($_.Exception.Message)"
       }
