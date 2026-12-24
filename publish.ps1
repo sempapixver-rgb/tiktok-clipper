@@ -15,7 +15,7 @@ if ($config.publish.requireConfirmation -and -not $Force) {
 }
 $metaPath = Join-Path $ProjectDir 'project.json'
 if (-not (Test-Path $metaPath)) { throw 'project.json não encontrado.' }
-$meta = Get-Content $metaPath -Raw | ConvertFrom-Json
+$meta = Get-Content $metaPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $clips = @()
 if ($meta.publishTargets -and @($meta.publishTargets).Count -gt 0) { $clips = @($meta.publishTargets) } else { $clips = @($meta.clips) }
 if ($clips.Count -eq 0) { throw 'Nenhum clipe no projeto.' }
@@ -52,7 +52,8 @@ if ($provider -eq 'tiktok_web_session') {
       id = $id; video = $clipPath; caption = $caption
       privacyLevel = $privacy; projectDir = $ProjectDir; time = (Get-Date).ToString('s')
     }
-    $job | ConvertTo-Json -Compress -Depth 6 | Add-Content -Encoding UTF8 $queuePath
+    $line = $job | ConvertTo-Json -Compress -Depth 6
+    [System.IO.File]::AppendAllText($queuePath, $line + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "Na fila do agente: $clip" -ForegroundColor Cyan
     $enviados++
   }

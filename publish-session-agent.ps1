@@ -17,6 +17,8 @@ $script:paPendingHandler = $null
 $script:paPendingSince = [DateTime]::MinValue
 $script:paPendingName = ''
 $script:paBusy = $false
+$script:paTickCount = 0
+$script:paNextPoll = [DateTime]::MinValue
 $script:paJob = $null
 $script:paStep = 'idle'
 $script:paDeadline = [DateTime]::MinValue
@@ -69,33 +71,61 @@ $script:paJsFillCaption = @'
 
 $script:paJsOpenPrivacy = @'
 (function(){
-  function norm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
-  var all = Array.from(document.querySelectorAll('div,button,[role="button"],[role="combobox"],[data-e2e],span'));
-  var trigger = all.find(function(x){
-    var t = norm(x.innerText||'');
-    var lbl = norm(x.getAttribute('aria-label')||'') + ' ' + norm(x.getAttribute('data-e2e')||'');
-    return (/privacy|visibilidade|quem pode ver|who can view/.test(lbl) || /^(todos|publico|public|everyone|amigos|so voce|only you)$/.test(t)) && t.length < 60;
-  });
-  if (!trigger) return JSON.stringify({ok:false, error:'seletor de privacidade nao encontrado'});
-  trigger.click();
-  return JSON.stringify({ok:true, tag:trigger.tagName, e2e:trigger.getAttribute('data-e2e'), text:(trigger.innerText||'').trim()});
-})
+  try {
+    function norm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+    var all = Array.from(document.querySelectorAll('div,button,[role="button"],[role="combobox"],[data-e2e],span'));
+    var candidates = all.map(function(x){
+      return {tag:x.tagName, e2e:x.getAttribute('data-e2e'), text:(x.innerText||'').trim().slice(0,50)};
+    }).filter(function(c){
+      return c.text && c.text.length < 60 && /privac|visib|quem pode|who can|todos|publico|public|everyone|amigos|so voce|only you/i.test(c.text + ' ' + (c.e2e||''));
+    }).slice(0,25);
+    var box = document.querySelector('[data-e2e="video_visibility_container"]');
+    var trigger = null;
+    if (box) {
+      trigger = box.querySelector('button') ||
+        Array.from(box.querySelectorAll('button,[role="button"],div,span')).find(function(x){
+          return /^(todos|publico|public|everyone|amigos|seguidores|so voce|only you|privado)$/.test(norm((x.innerText||'').trim()));
+        }) || box.querySelector('[role="button"]');
+    }
+    if (!trigger) {
+      trigger = all.find(function(x){
+        var t = norm(x.innerText||'');
+        var lbl = norm(x.getAttribute('aria-label')||'') + ' ' + norm(x.getAttribute('data-e2e')||'');
+        return (/privacy|visibilidade|quem pode ver|who can view/.test(lbl) || /^(todos|publico|public|everyone|amigos|so voce|only you)$/.test(t)) && t.length < 60;
+      });
+    }
+    if (!trigger) return JSON.stringify({ok:false, error:'seletor de privacidade nao encontrado', candidates:candidates});
+    ['mousedown','mouseup','click'].forEach(function(ev){
+      trigger.dispatchEvent(new MouseEvent(ev, {bubbles:true, cancelable:true, view:window}));
+    });
+    trigger.click();
+    return JSON.stringify({ok:true, tag:trigger.tagName, e2e:trigger.getAttribute('data-e2e'), text:(trigger.innerText||'').trim(), candidates:candidates});
+  } catch(e) { return JSON.stringify({ok:false, error:'js: '+e.message}); }
+})()
 '@
 
 $script:paJsChoosePrivacy = @'
 (function(level){
-  function norm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
-  var want = level === 'SELF_ONLY' ? ['so voce','apenas voce','only you','privado']
-           : level === 'FOLLOWERS_ONLY' ? ['seguidores','followers']
-           : ['publico','todos','everyone','public'];
-  var all = Array.from(document.querySelectorAll('div,button,li,[role="option"],[role="menuitem"],[data-e2e],span'));
-  var opt = all.find(function(x){
-    var t = norm((x.innerText||'').trim());
-    return want.some(function(w){ return t === w || t.indexOf(w) === 0; }) && t.length < 50;
-  });
-  if (!opt) return JSON.stringify({ok:false, error:'opcao de privacidade nao encontrada', level:level});
-  opt.click();
-  return JSON.stringify({ok:true, level:level, text:(opt.innerText||'').trim()});
+  try {
+    function norm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+    var want = level === 'SELF_ONLY' ? ['somente voce','so voce','apenas voce','only you','privado']
+             : level === 'FOLLOWERS_ONLY' ? ['seguidores','followers']
+             : ['publico','todos','everyone','public'];
+    var all = Array.from(document.querySelectorAll('div,button,li,[role="option"],[role="menuitem"],[data-e2e],span'));
+    var candidates = all.map(function(x){ return norm((x.innerText||'').trim()); })
+      .filter(function(t){ return t && t.length < 60 && /voce|you|publico|todos|amigos|seguidores|followers|privad/i.test(t); })
+      .slice(0,25);
+    var opt = all.find(function(x){
+      var t = norm((x.innerText||'').trim());
+      return t.length < 50 && want.some(function(w){ return t === w; });
+    }) || all.find(function(x){
+      var t = norm((x.innerText||'').trim());
+      return t.length < 50 && want.some(function(w){ return t.indexOf(w) === 0; });
+    });
+    if (!opt) return JSON.stringify({ok:false, error:'opcao de privacidade nao encontrada', level:level, candidates:candidates});
+    opt.click();
+    return JSON.stringify({ok:true, level:level, text:(opt.innerText||'').trim()});
+  } catch(e) { return JSON.stringify({ok:false, error:'js: '+e.message}); }
 })
 '@
 
@@ -107,9 +137,12 @@ $script:paJsClickPost = @'
     return /^(post|publicar|post now|publicar agora)$/i.test(t) && !b.disabled;
   });
   if (!btn) return JSON.stringify({ok:false, error:'botao Post nao encontrado'});
+  ['mousedown','mouseup','click'].forEach(function(ev){
+    btn.dispatchEvent(new MouseEvent(ev, {bubbles:true, cancelable:true, view:window}));
+  });
   btn.click();
   return JSON.stringify({ok:true, text:(btn.innerText||'').trim()});
-})
+})()
 '@
 
 $script:paJsSuccess = @'
@@ -169,9 +202,14 @@ function Pa-Fail([string]$why) {
 # (sem ContinueWith / delegates em threadpool, que travam no PowerShell 5.1).
 function Pa-PollPending {
   if (-not $script:paPending) { $script:paBusy = $false; return }
-  if (-not $script:paPending.IsCompleted) {
+  $done = $false
+  try { $done = [bool]$script:paPending.IsCompleted } catch {
+    Pa-Log ("Erro ao consultar pending: " + $_.Exception.Message)
+    $script:paPending = $null; $script:paPendingHandler = $null; $script:paBusy = $false; return
+  }
+  if (-not $done) {
     # Se a pagina navegou durante o JS/CDP, a Task pode nunca completar.
-    if ((Get-Date) -gt $script:paPendingSince.AddSeconds(10)) {
+    if ((Get-Date) -gt $script:paPendingSince.AddSeconds(8)) {
       Pa-Log ("Operacao travada, descartando: " + $script:paPendingName)
       $script:paPending = $null
       $script:paPendingHandler = $null
@@ -198,7 +236,7 @@ function Pa-Enqueue {
   param([string]$Kind, [string]$Method = '', [string]$Params = '{}', [string]$Code = '', [scriptblock]$Handler = $null)
   if ($script:paPending) { return }
   try {
-    Pa-Log ("Pa-Enqueue: " + $Kind + " " + $Method)
+    Pa-Log ("Pa-Enqueue [" + $script:paStep + "]: " + $Kind + " " + $Method)
     if ($Kind -eq 'cdp') {
       $script:paPending = $script:paWeb.CoreWebView2.CallDevToolsProtocolMethodAsync($Method, $Params)
     } else {
@@ -251,7 +289,7 @@ function Pa-InspectHandler([string]$text) {
 
 function Pa-LoadNextJob {
   if (-not (Test-Path $script:paQueuePath)) { return }
-  $lines = @(Get-Content $script:paQueuePath -ErrorAction SilentlyContinue)
+  $lines = @(Get-Content $script:paQueuePath -Encoding UTF8 -ErrorAction SilentlyContinue)
   foreach ($line in $lines) {
     if (-not $line.Trim()) { continue }
     try {
@@ -269,6 +307,10 @@ function Pa-LoadNextJob {
 
 function Pa-Tick {
   try {
+    $script:paTickCount++
+    if (($script:paTickCount % 5) -eq 0) {
+      Pa-Log ("Heartbeat step=" + $script:paStep + " job=" + $(if($script:paJob){'sim'}else{'nao'}) + " pending=" + $(if($script:paPending){'sim'}else{'nao'}))
+    }
     Pa-PollPending
     if ($script:paPending) { return }
     if (-not $script:paJob) { Pa-LoadNextJob; return }
@@ -371,8 +413,9 @@ function Pa-Tick {
       }
       'privacy_done' {}
       'click_post' {
-        $script:paStep = 'wait_success'
-        $script:paDeadline = (Get-Date).AddSeconds(120)
+        $script:paStep = 'post_clicked'
+        $script:paDeadline = (Get-Date).AddSeconds(150)
+        $script:paNextPoll = (Get-Date).AddSeconds(6)
         Pa-Log 'Clicando em Post...'
         Pa-Enqueue -Kind 'js' -Code $script:paJsClickPost -Handler {
           param($t)
@@ -380,16 +423,20 @@ function Pa-Tick {
           if ($t -like 'ERROR:*' -or $t -match '"ok":false') { Pa-Fail "Botao Post: $t" }
         }
       }
+      'post_clicked' {
+        if ((Get-Date) -ge $script:paNextPoll) { $script:paStep = 'wait_success' }
+      }
       'wait_success' {
         $script:paStep = 'success_check'
+        $script:paNextPoll = (Get-Date).AddSeconds(6)
         Pa-Enqueue -Kind 'js' -Code $script:paJsSuccess -Handler {
           param($t)
           try {
             $o = Pa-ParseJson $t
-            if ($o.ok) { Pa-FinishJob $script:paJob $true "Publicado na conta logada ($($o.url))"; return }
-            if ($o.err) { Pa-Fail "TikTok retornou erro: $($o.body)"; return }
-            if ((Get-Date) -gt $script:paDeadline) { Pa-Fail "Confirmacao nao recebida: $($o.url) | $($o.body)" }
-          } catch {}
+            if ($o -and $o.ok) { Pa-FinishJob $script:paJob $true "Publicado na conta logada ($($o.url))"; return }
+            if ($o -and $o.err) { Pa-Fail "TikTok retornou erro: $($o.body)"; return }
+            if ((Get-Date) -gt $script:paDeadline) { Pa-Fail "Confirmacao nao recebida: $t" }
+          } catch { Pa-Log ("Confirmacao JS invalida: " + $t) }
         }
       }
       'success_check' {}
@@ -404,7 +451,7 @@ function Initialize-PublishSessionAgent {
 
   $script:paReturnUrl = $ReturnUrl
   $configPath = Join-Path $Root 'config.json'
-  $config = Get-Content $configPath -Raw | ConvertFrom-Json
+  $config = Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
   if (-not ($config.publish -and $config.publish.enabled)) { return }
   if ($config.publish.provider -eq 'tiktok_official_api') { return }
 
