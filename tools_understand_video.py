@@ -56,12 +56,12 @@ def extract_frames(ffmpeg: str, video: Path, frames_dir: Path, interval: float) 
     return items
 
 
-def transcribe(video: Path, out_dir: Path):
+def transcribe(video: Path, out_dir: Path, model_size: str = "small", beam_size: int = 1):
     from faster_whisper import WhisperModel
 
-    model = WhisperModel("small", device="cpu", compute_type="int8")
+    model = WhisperModel(model_size, device="cpu", compute_type="int8")
     segments, info = model.transcribe(
-        str(video), language="pt", beam_size=5, vad_filter=True, word_timestamps=False
+        str(video), language="pt", beam_size=beam_size, vad_filter=True, word_timestamps=False
     )
     segs = []
     for seg in segments:
@@ -139,6 +139,8 @@ def main() -> None:
     p.add_argument("--video", required=True)
     p.add_argument("--out-dir", required=True)
     p.add_argument("--interval", type=float, default=3.0)
+    p.add_argument("--model", default="small")
+    p.add_argument("--beam-size", type=int, default=1)
     p.add_argument("--skip-frames", action="store_true")
     args = p.parse_args()
 
@@ -147,7 +149,7 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     frames = [] if args.skip_frames else extract_frames(find_ffmpeg(), video, out_dir / "frames", args.interval)
-    segs = transcribe(video, out_dir)
+    segs = transcribe(video, out_dir, args.model, args.beam_size)
     build_documents(segs, frames, out_dir, video)
 
     print(json.dumps({

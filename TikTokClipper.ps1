@@ -22,10 +22,18 @@ function Start-TikTokWindow {
   )
   $script = Join-Path $root 'Login-TikTok.ps1'
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $arg = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Url "{1}"' -f $script, $Url
-  Start-Process $ps -ArgumentList $arg
-  Write-Host "[$Title] Janela aberta. Use a barra do topo: Voltar, Avancar, Menu do App, Voltar ao Menu." -ForegroundColor Cyan
-  Write-Host "Este menu continua disponivel enquanto a janela do TikTok esta aberta." -ForegroundColor DarkGray
+  $navFile = Join-Path $root 'app-navigate.txt'
+  $appAberto = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
+    Where-Object { $_.CommandLine -match '-File\s+"?[^"]*Login-TikTok\.ps1' }).Count -gt 0
+  if ($appAberto) {
+    [System.IO.File]::WriteAllText($navFile, $Url, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "[$Title] Abrindo na janela do app ja logada (sem outra aba de login)." -ForegroundColor Cyan
+  } else {
+    $arg = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Url "{1}"' -f $script, $Url
+    Start-Process $ps -ArgumentList $arg
+    Write-Host "[$Title] Janela aberta na sessao ja logada do app." -ForegroundColor Cyan
+  }
+  Write-Host "Use a barra do topo: Voltar, Avancar, Painel, Menu do App." -ForegroundColor DarkGray
 }
 
 function Open-TikTokLogin {
@@ -182,7 +190,7 @@ while ($true) {
   Write-Host "3) Agente de Cortes (gerar clipes 9:16)" -ForegroundColor White
   Write-Host "4) Agente de Publicação (abrir pasta/TikTok upload)" -ForegroundColor White
   Write-Host "5) Abrir painel web local (app.html)" -ForegroundColor White
-  Write-Host "6) Abrir login do TikTok (dentro do app)" -ForegroundColor White
+  Write-Host "6) Abrir TikTok na janela ja logada (sem novo login)" -ForegroundColor White
   Write-Host "7) Abrir TikTok for Developers (token/API)" -ForegroundColor White
   Write-Host "8) Carregar videos da pasta 'Videos TikTok' (area de trabalho)" -ForegroundColor White
   Write-Host "9) Publicacao automatica: ATIVAR/DESATIVAR" -ForegroundColor White

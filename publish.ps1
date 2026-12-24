@@ -13,8 +13,6 @@ if ($config.publish.requireConfirmation -and -not $Force) {
   $confirm = Read-Host 'Confirma publicação automática no TikTok com sua autorização? (digite SIM)'
   if ($confirm -ne 'SIM') { Write-Host 'Publicação cancelada.' -ForegroundColor Yellow; exit 0 }
 }
-. (Join-Path $root 'resolve-python.ps1')
-$python = Resolve-PythonExe
 $metaPath = Join-Path $ProjectDir 'project.json'
 if (-not (Test-Path $metaPath)) { throw 'project.json não encontrado.' }
 $meta = Get-Content $metaPath -Raw | ConvertFrom-Json
@@ -23,11 +21,51 @@ if ($meta.publishTargets -and @($meta.publishTargets).Count -gt 0) { $clips = @(
 if ($clips.Count -eq 0) { throw 'Nenhum clipe no projeto.' }
 
 $caption = ''
-if (Test-Path (Join-Path $ProjectDir 'caption.txt')) { $caption = Get-Content (Join-Path $ProjectDir 'caption.txt') -Raw }
+if (Test-Path (Join-Path $ProjectDir 'caption.txt')) { $caption = Get-Content (Join-Path $ProjectDir 'caption.txt') -Raw -Encoding UTF8 }
 if (Test-Path (Join-Path $ProjectDir 'hashtags.txt')) {
-  $caption = ($caption.Trim() + "`n" + (Get-Content (Join-Path $ProjectDir 'hashtags.txt') -Raw).Trim()).Trim()
+  $caption = ($caption.Trim() + "`n" + (Get-Content (Join-Path $ProjectDir 'hashtags.txt') -Raw -Encoding UTF8).Trim()).Trim()
 }
 
+$provider = if ($config.publish.provider) { $config.publish.provider } else { 'tiktok_web_session' }
+$privacy = if ($config.publish.privacyLevel) { $config.publish.privacyLevel } else { 'SELF_ONLY' }
+
+# ---------------------------------------------------------------------------
+# Modo SESSAO LOGADA: o agente dentro da janela WebView2 usa a conta ja logada.
+# Nao precisa de token da API nem de navegador externo.
+# ---------------------------------------------------------------------------
+if ($provider -eq 'tiktok_web_session') {
+  $queuePath = Join-Path $root 'publish-queue.jsonl'
+
+  # Nao abre outra janela/aba de login: o agente ja roda na janela logada do app.
+  $appAberto = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
+    Where-Object { $_.CommandLine -match '-File\s+"?[^"]*Login-TikTok\.ps1' }).Count -gt 0
+  if (-not $appAberto) {
+    Write-Host '[Publicação] AVISO: abra o app pelo atalho "TikTok Clipper" da area de trabalho para o agente publicar.' -ForegroundColor Yellow
+  }
+
+  $enviados = 0
+  foreach ($clip in $clips) {
+    $clipPath = Join-Path $ProjectDir $clip
+    if (-not (Test-Path $clipPath)) { Write-Host "Clipe ausente: $clip" -ForegroundColor Red; continue }
+    $id = ('{0}|{1}' -f $clip, (Get-Item $clipPath).Length)
+    $job = [ordered]@{
+      id = $id; video = $clipPath; caption = $caption
+      privacyLevel = $privacy; projectDir = $ProjectDir; time = (Get-Date).ToString('s')
+    }
+    $job | ConvertTo-Json -Compress -Depth 6 | Add-Content -Encoding UTF8 $queuePath
+    Write-Host "Na fila do agente: $clip" -ForegroundColor Cyan
+    $enviados++
+  }
+  Write-Host "$enviados clipe(s) enviados ao agente de publicação (conta logada, privacidade $privacy)." -ForegroundColor Green
+  Write-Host "Acompanhe em publish-agent.log e publish-results.jsonl." -ForegroundColor DarkGray
+  exit 0
+}
+
+# ---------------------------------------------------------------------------
+# Modo API OFICIAL: exige token com escopo video.publish.
+# ---------------------------------------------------------------------------
+. (Join-Path $root 'resolve-python.ps1')
+$python = Resolve-PythonExe
 $tokenFile = Join-Path $root '.tiktok_token'
 if ($config.publish.accessTokenFile) {
   $candidate = $config.publish.accessTokenFile
@@ -45,7 +83,6 @@ if (-not $hasToken) {
 
 $results = @()
 $mode = if ($config.publish.mode) { $config.publish.mode } else { 'direct' }
-$privacy = if ($config.publish.privacyLevel) { $config.publish.privacyLevel } else { 'SELF_ONLY' }
 $tokenEnv = if ($config.publish.accessTokenEnv) { $config.publish.accessTokenEnv } else { 'TIKTOK_ACCESS_TOKEN' }
 
 foreach ($clip in $clips) {

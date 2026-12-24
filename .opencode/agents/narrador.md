@@ -117,9 +117,11 @@ Regras do roteiro:
 - Não inclua emojis, hashtags nem marcações Markdown no texto que será falado.
 - Marque incertezas com `[confirmar: ...]` e nunca transforme inferência em afirmação.
 
-## 5. Sintetizar `narration.mp3` com edge-tts
+## 5. Sintetizar com edge-tts
 
-Crie `.\narration.txt` apenas com o texto falado, uma frase por linha, em UTF-8, na ordem do `narration.md`. Depois sintetize com a voz neural feminina:
+**Fluxo padrão do app (sincronizado por cena):** `one-click.ps1` usa `tools_narrate_sync.py --project-dir <pacote>`, que lê o `narration.md` com `Início | Fim | Narração pt-BR sugerida` (ou marcadores `[timestamp | cena ...]`), sintetiza cada trecho com `pt-BR-FranciscaNeural`, posiciona cada fala no timestamp da cena sem sobreposição e grava `narration-sync.json`. Não misture um único MP3 do segundo 0 em todos os clipes: isso gera narração fora de sincronia.
+
+Para síntese avulsa de um texto único, crie `.\narration.txt` apenas com o texto falado, uma frase por linha, em UTF-8, na ordem do `narration.md`. Depois sintetize com a voz neural feminina:
 
 ```powershell
 # Instalação única, se necessário
@@ -142,7 +144,9 @@ Se a narração ficar mais longa que o clipe, **encurte o texto** e gere novamen
 
 ## 6. Mixar no vídeo (FFmpeg)
 
-Com áudio original preservado sob a narração:
+Para clipes do app, use `tools_narrate_sync.py` (etapa 3.5 de `one-click.ps1`): ele preserva a legenda queimada, faz ducking do áudio original (`config.json → narration.originalVolume`, padrão `0.08`) e posiciona cada fala no seu timestamp, sem eco nem sobreposição.
+
+Para um único clipe avulso, com áudio original preservado sob a narração:
 
 ```powershell
 & $ff -y -i .\clip.mp4 -i .\narration.mp3 `

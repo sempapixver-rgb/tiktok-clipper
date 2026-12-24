@@ -22,7 +22,9 @@
     "engine": "edge-tts",
     "voice": "pt-BR-FranciscaNeural",
     "language": "pt-BR",
-    "volume": 0.35
+    "sync": true,
+    "volume": 1.0,
+    "originalVolume": 0.08
   },
   "watch": {
     "pollSeconds": 15
@@ -30,7 +32,7 @@
   "publish": {
     "enabled": true,
     "mode": "direct",
-    "provider": "tiktok_official_api",
+    "provider": "tiktok_web_session",
     "requireConfirmation": false,
     "openUploadPage": false,
     "privacyLevel": "SELF_ONLY",

@@ -28,7 +28,8 @@ O `<timestamp>` dos pacotes segue o formato usado por `auto.ps1`: `yyyyMMdd-HHmm
 - Não altere `.ps1`, `.py`, `config.json`, `app.html` ou `README.md` sem pedido explícito do usuário. Outro processo pode estar editando esses arquivos.
 - Resolva Python sempre com `. <root>\resolve-python.ps1; Resolve-PythonExe`. Resolva FFmpeg/FFprobe pelo `PATH` ou por `$env:LOCALAPPDATA\Microsoft\WinGet\Links\`.
 - Use somente conteúdo próprio ou autorizado. Não processe, narre ou publique material protegido sem permissão.
-- Publique por padrão como `SELF_ONLY` (apenas o próprio criador). A publicação automática dos agentes usa a Content Posting API oficial com token salvo apenas neste PC em `.tiktok_token` ( ignorado pelo Git ) ou em `TIKTOK_ACCESS_TOKEN`; ligar/desligar em `publish.enabled` (menu opção 9). Nunca exponha o token em logs ou no repositório.
+- Publique por padrão como `SELF_ONLY` (apenas o próprio criador). A publicação automática dos agentes usa **a conta já logada na janela WebView2 única do app** (`publish.provider = "tiktok_web_session"`), sem abrir outra aba/janela de login nem exigir token de desenvolvedor; ligar/desligar em `publish.enabled` (menu opção 9). A Content Posting API oficial permanece como alternativa com token salvo apenas neste PC em `.tiktok_token` (ignorado pelo Git) ou em `TIKTOK_ACCESS_TOKEN`. Nunca exponha o token em logs ou no repositório.
+- A narração é sincronizada por cena: `tools_narrate_sync.py` lê `narration.md`/`transcript.json`, sintetiza cada trecho com `pt-BR-FranciscaNeural`, posiciona no timestamp da cena, abaixa o áudio original (`narration.originalVolume`, padrão `0.08`) e preserva a legenda queimada; o relatório fica em `narration-sync.json`.
 - Ao final de execuções relevantes, registre em `HISTORICO.md` (quando permitido): data, nome do projeto, pacote, etapas e resultado.
 - Consulte `REPOSITORIOS.md` antes de adotar código de terceiros; respeite a licença de cada dependência.
 
@@ -39,8 +40,8 @@ O `<timestamp>` dos pacotes segue o formato usado por `auto.ps1`: `yyyyMMdd-HHmm
 - `ad-video.md` — agente principal de vídeo de propaganda
 - `hyperframes-dev.md` — implementação/render com HyperFrames
 - `tiktok-clipper.md` — operação do app local
-- `narrador.md` — "assiste" o vídeo por frames + SRT, escreve `narration.md` e gera `narration.mp3` com `pt-BR-FranciscaNeural`
-- `publicador.md` — publica automaticamente os clipes pela Content Posting API oficial (token salvo no app, privacidade `SELF_ONLY`, log em `publish-results.jsonl`)
+- `narrador.md` — "assiste" o vídeo por frames + SRT, escreve `narration.md` com timing e apoia a narração sincronizada em `pt-BR-FranciscaNeural`
+- `publicador.md` — publica automaticamente os clipes na sessão TikTok já logada do app (`SELF_ONLY`, log em `publish-results.jsonl`; API oficial como alternativa)
 
 ## Skills disponíveis
 
@@ -54,4 +55,4 @@ O `<timestamp>` dos pacotes segue o formato usado por `auto.ps1`: `yyyyMMdd-HHmm
 2. Rode `auto.ps1` (ou grave em `recordings` com `record.ps1`).
 3. Para entendimento detalhado/narração autoral, use as skills em `projects/<nome>`.
 4. Clipes e metadados finais ficam em `exports/<nome>-<timestamp>`.
-5. Os agentes publicam sozinhos via `publish.ps1` quando `publish.enabled=true` e o token está configurado (opção 11 / painel); se desativado ou sem token, a janela de Upload do TikTok abre dentro do app.
+5. Os agentes publicam sozinhos via `publish.ps1` + `publish-session-agent.ps1` quando `publish.enabled=true`, usando a conta já logada na janela do app; se desativado, apenas enfileiram/aguardam sem publicar.

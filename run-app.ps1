@@ -94,11 +94,12 @@ while ($listener.IsListening) {
       continue
     }
 
-    # In-app TikTok login/upload/developers: open official page in embedded window.
+    # Navega na MESMA janela ja logada do app: nunca abre outra janela/aba de login.
     $tiktokRoutes = @{
       'login'      = 'https://www.tiktok.com/login?lang=pt-BR'
       'upload'     = 'https://www.tiktok.com/upload?lang=pt-BR'
       'developers' = 'https://developers.tiktok.com/login'
+      'panel'      = "http://localhost:$Port/"
     }
     if ($localPath -eq 'menu') {
       $menuScript = Join-Path $root 'TikTokClipper.ps1'
@@ -147,13 +148,12 @@ while ($listener.IsListening) {
     }
     if ($tiktokRoutes.ContainsKey($localPath)) {
       $target = $tiktokRoutes[$localPath]
-      $loginScript = Join-Path $root 'Login-TikTok.ps1'
-      $arg = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Url "{1}"' -f $loginScript, $target
-      Start-Process powershell -ArgumentList $arg
+      $navFile = Join-Path $root 'app-navigate.txt'
+      [System.IO.File]::WriteAllText($navFile, $target, (New-Object System.Text.UTF8Encoding($false)))
       $html = @"
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="refresh" content="2;url=/"><title>TikTok Clipper</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="refresh" content="1;url=/"><title>TikTok Clipper</title>
 <style>body{font-family:Segoe UI,Arial;background:#0f1115;color:#eef2f7;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}.box{background:#171a21;border:1px solid #2a2f3a;padding:24px;border-radius:14px}</style></head>
-<body><div class="box"><h2>Janela do TikTok aberta</h2><p>Use a barra no topo da janela: Voltar, Avancar, Recarregar, Login, Upload, Menu do App e Voltar ao Menu.</p><p>Digite seus dados somente no site oficial tiktok.com.</p><p><small>Voltando ao painel...</small></p></div></body></html>
+<body><div class="box"><h2>Abrindo dentro da janela do app</h2><p>Usando a sessão já logada, sem abrir outra aba de login.</p><p><small>Voltando ao painel...</small></p></div></body></html>
 "@
       $bytes = [System.Text.Encoding]::UTF8.GetBytes($html)
       $res.ContentType = 'text/html; charset=utf-8'

@@ -28,8 +28,14 @@ venv/
 WebView2Data/
 WebView2Data-Painel/
 
-# Token de publicacao (nunca versionar)
+# Token de publicacao e fila/resultados locais (nunca versionar)
 .tiktok_token
+publish-queue.jsonl
+publish-queue.done
+publish-results.jsonl
+publish-agent.log
+publish-dom.json
+app-navigate.txt
 
 # Arquivos temporarios de depuracao
 _nav-status.txt

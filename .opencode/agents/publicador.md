@@ -1,41 +1,33 @@
 ---
 name: publicador
-description: Publica automaticamente os clipes prontos no TikTok pela Content Posting API oficial, com token configurado no app e privacidade controlada. Use somente com conteúdo próprio ou autorizado.
+description: Publica automaticamente os clipes prontos no TikTok usando a conta já logada dentro do app (sem token), com privacidade SELF_ONLY. Use somente com conteúdo próprio ou autorizado.
 ---
 
 # Agente de Publicação — TikTok Clipper
 
-Publica os clipes finais (`publishTargets` em `project.json`) **sozinho**, sem abrir navegador externo e sem pedir confirmação a cada vídeo, quando `publish.enabled=true` e o token da API oficial estiver configurado.
+Publica os clipes finais (`publishTargets` em `project.json`) **sozinho**, sem abrir navegador externo, sem abrir outra aba/janela de login e sem pedir confirmação a cada vídeo, quando `publish.enabled=true`.
 
-## Pré-requisitos (configuração única)
-1. Abra **TikTok for Developers** dentro do app (menu opção 7 ou botão no painel).
-2. Crie/approve um app com a **Content Posting API** e os escopos:
-   - `video.publish` para `mode=direct` (publica de verdade);
-   - `video.upload` para `mode=draft` (envia para rascunhos).
-3. Gere o access token do próprio criador e salve:
-   - menu opção **11** (`set-token.ps1`, entrada oculta), ou
-   - campo "Salvar token" no painel web (`POST /set-token`).
-   O arquivo `.tiktok_token` fica apenas neste PC e está no `.gitignore`.
+## Modo padrão: sessão logada do app (`tiktok_web_session`)
+
+1. A janela única do app (`Login-TikTok.ps1`, WebView2 com perfil `%LOCALAPPDATA%\TikTokClipper\WebView2Data-Painel`) já contém a sessão do TikTok. **Não abra outra janela nem peça login novamente.**
+2. `publish.ps1 -ProjectDir <pacote>` lê `caption.txt` + `hashtags.txt` em UTF-8 e **apenas enfileira** cada clipe em `publish-queue.jsonl` (formato: `caminho|timestamp`).
+3. `publish-session-agent.ps1` roda dentro da mesma janela (timer de 3 s) e, para cada job:
+   - navega para `/tiktokstudio/upload` na própria janela;
+   - envia o arquivo com CDP `DOM.setFileInputFiles`;
+   - preenche a legenda com JS no editor do TikTok Studio;
+   - abre o seletor de privacidade e escolhe **`Só você` / `Only you`** (`SELF_ONLY`);
+   - só então clica em **Publicar** e confirma o sucesso no DOM.
+   - **Segurança:** se `Só você` não for encontrado, o job é abortado e registrado como falha — nunca publica público por acidente.
+4. Resultados em `publish-results.jsonl`, diagnóstico em `publish-agent.log` e `publish-dom.json`.
 
 ## Controles de segurança
 - `config.json → publish.enabled` (menu opção **9**): liga/desliga tudo.
 - `publish.mode`: `direct` (publica) ou `draft` (rascunho).
-- `publish.privacyLevel` (menu opção **12**): `SELF_ONLY` por padrão (só você vê), `PUBLIC_TO_EVERYONE`, `FOLLOWERS_ONLY` ou `MUTUAL_FOLLOW_FRIENDS`. O script consulta `/v2/post/publish/creator_info/query/` e respeita as opções permitidas pela conta.
+- `publish.privacyLevel` (menu opção **12**): `SELF_ONLY` por padrão; `FOLLOWERS_ONLY` ou `PUBLIC_TO_EVERYONE` somente com autorização explícita.
 - Apenas conteúdo **próprio ou autorizado**.
 
-## Como publica
-1. `one-click.ps1` / `auto.ps1` / `watch-folder.ps1` geram clipes + legenda + narração e chamam `publish.ps1 -ProjectDir <pacote>`.
-2. `publish.ps1` lê `caption.txt` + `hashtags.txt` e chama `tools_publish_tiktok.py` para cada `publishTargets`:
-   - `POST /v2/post/publish/creator_info/query/` (valida token e privacidade);
-   - `POST /v2/post/publish/video/init/` (ou `/inbox/video/init/` para draft);
-   - `PUT` dos chunks com `Content-Range`, `X-First-Bytes`, `X-Bytes`, `X-Total-Bytes` (regras oficiais de 5–64 MB);
-   - `POST /v2/post/publish/status/fetch/` até `PUBLISH_COMPLETE` (ou `SEND_TO_USER_INBOX`).
-3. Cada resultado é gravado em `<pacote>/publish-results.jsonl` (com `publish_id`, status e erro, se houver).
-
-## Falhas comuns
-- `missing_token` → configure na opção 11 ou no painel.
-- `401/403` / `scope` → token sem `video.publish`, expirado ou app não aprovado.
-- `FAILED` no status → verifique `fail_reason` em `publish-results.jsonl` (formato/duração do vídeo).
+## Alternativa: Content Posting API oficial
+Se `publish.provider = "tiktok_official_api"`, `publish.ps1` chama `tools_publish_tiktok.py` com o token salvo em `.tiktok_token` (menu opção 11 / painel web) ou `$env:TIKTOK_ACCESS_TOKEN`, escopo `video.publish`, e consulta `/v2/post/publish/status/fetch/` até `PUBLISH_COMPLETE`.
 
 ## Publicar um pacote já pronto
 ```powershell

@@ -6,9 +6,12 @@ Voce envia UM video -> o app faz TUDO:
 2. Faz cortes inteligentes desses trechos + continuacoes/partes do mesmo video.
 3. Formata tudo para TikTok (1080x1920 / 9:16).
 4. Gera legendas SRT em varios idiomas (pt/en/es), traduz e queima a legenda no video.
-5. Cria narracao neural natural em voz feminina (Francisca, pt-BR) e mistura no clipe.
+5. Cria narracao neural natural em voz feminina (Francisca, pt-BR) SINCRONIZADA
+   por cena: cada fala e posicionada no timestamp exato, em ritmo natural,
+   preservando a legenda queimada (detalhes em narration-sync.json).
 6. Cria titulo/legenda e #hashtags automaticamente.
-7. Prepara a publicacao e, se autorizado (token TikTok de teste), publica sozinho.
+7. Prepara a publicacao e, se autorizado, publica sozinho usando a conta
+   JA LOGADA dentro do app (sem token de desenvolvedor, privacidade So voce).
 
 COMO USAR AGORA (no PC)
 =========================================================
@@ -46,19 +49,23 @@ COMO USAR AGORA (no PC)
    - O app vigilancia C:\Users\GOOLD BEER\Desktop\Videos TikTok e processa
      cada video novo sozinho: cortes -> legendas -> narração -> hashtags -> publicacao.
 
-6) ATIVAR PUBLICACAO AUTOMATICA:
+6) ATIVAR PUBLICACAO AUTOMATICA (conta ja logada, sem token):
    - TikTokClipper.bat -> opcao 9 (ativa/desativa)
    - ou painel web -> botao "Ativar/desativar publicacao automatica"
-   - Abra TikTok for Developers, crie app, gere token com escopo video.publish.
-   - No PowerShell:  $env:TIKTOK_ACCESS_TOKEN = "SEU_TOKEN"
-   - Sem token, o app gera tudo e abre o Upload DENTRO do app (nao externo).
+   - Faca login UMA vez na janela do app (opcao 6 / atalho da area de trabalho).
+   - O agente usa essa mesma janela logada, envia o clipe, preenche legenda,
+     seleciona "So voce" e clica em Publicar. Se "So voce" nao aparecer,
+     aborta por seguranca (nunca publica publico por acidente).
+   - Acompanhe publish-agent.log e publish-results.jsonl.
+   - Alternativa via API oficial: configurar publish.provider=tiktok_official_api
+     e salvar token com escopo video.publish (opcao 11 / painel).
 
 ONDE FICAM OS ARQUIVOS
 =========================================================
 C:\Users\GOOLD BEER\Desktop\Videos TikTok\tiktok-clipper\exports\<nome>-<data>\
   - clipes prontos (.mp4)
-  - clipes com narração (*-nar.mp4)
-  - narration.mp3 (voz neural feminina)
+  - clipes com narração sincronizada (*-nar.mp4, com legenda queimada preservada)
+  - narration-sync.json (timestamps/ritmo de cada fala)
   - understanding.md + narration.md + transcript.srt + frames/ (Agente Narrador)
   - legendas (.srt por idioma)
   - caption.txt (legenda + #hashtags automaticas)

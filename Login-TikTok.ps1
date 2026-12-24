@@ -1,5 +1,6 @@
 ﻿param(
-  [string]$Url = "https://www.tiktok.com/login?lang=pt-BR"
+  [string]$Url = "https://www.tiktok.com/login?lang=pt-BR",
+  [switch]$AutoPublish
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,6 +16,18 @@ Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $menuScript = Join-Path $root 'TikTokClipper.ps1'
+$navFile = Join-Path $root 'app-navigate.txt'
+. (Join-Path $root 'publish-session-agent.ps1')
+
+# Instancia unica: se a janela do app ja estiver aberta, apenas pede a ela
+# que navegue para a URL solicitada. Nunca abre outra janela nem tela de login.
+$outraJanela = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
+  Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match '-File\s+"?[^"]*Login-TikTok\.ps1' }).Count -gt 0
+if ($outraJanela) {
+  try { [System.IO.File]::WriteAllText($navFile, $Url, (New-Object System.Text.UTF8Encoding($false))) } catch {}
+  Write-Host 'Usando a janela do app ja aberta (sem nova aba de login).' -ForegroundColor Cyan
+  exit 0
+}
 
 function Start-AppMenu {
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -95,6 +108,8 @@ if ($webviewDll) {
     $btnUpload = New-ToolButton -Text 'Upload' -Width 80
     $btnMenu = New-ToolButton -Text '☰ Menu do App' -Width 140
     $btnBackMenu = New-ToolButton -Text 'Voltar ao Menu' -Width 136
+    $btnPanel = New-ToolButton -Text '⌂ Painel' -Width 90
+    $btnPub = New-ToolButton -Text '▶ Publicar fila' -Width 116
     $btnClose = New-ToolButton -Text '✕ Fechar' -Width 90
 
     $btnBack.Add_Click({
@@ -117,9 +132,15 @@ if ($webviewDll) {
       Start-AppMenu
       $form.Close()
     })
+    $btnPanel.Add_Click({
+      try { $web.CoreWebView2.Navigate('http://localhost:8787/') } catch {}
+    })
+    $btnPub.Add_Click({
+      if (Get-Command Pa-Tick -ErrorAction SilentlyContinue) { Pa-Tick }
+    })
     $btnClose.Add_Click({ $form.Close() })
 
-    foreach ($b in @($btnBack, $btnForward, $btnReload, $btnLogin, $btnUpload, $btnMenu, $btnBackMenu, $btnClose)) {
+    foreach ($b in @($btnBack, $btnForward, $btnReload, $btnLogin, $btnUpload, $btnMenu, $btnBackMenu, $btnPanel, $btnPub, $btnClose)) {
       $bar.Controls.Add($b)
     }
 
@@ -148,6 +169,33 @@ if ($webviewDll) {
     $table.Controls.Add($status, 0, 2)
     $form.Controls.Add($table)
 
+    # Navegacao dentro da MESMA janela (sem abrir outra aba/janela de login).
+    $navTimer = New-Object System.Windows.Forms.Timer
+    $navTimer.Interval = 1200
+    $navTimer.Add_Tick({
+      if (-not (Test-Path $navFile)) { return }
+      if ($script:paJob) { return }
+      try {
+        $target = ([System.IO.File]::ReadAllText($navFile)).Trim()
+        [System.IO.File]::Delete($navFile)
+        if ($target -match '^https://([a-z0-9-]+\.)*tiktok\.com/' -or
+            $target -match '^http://(localhost|127\.0\.0\.1|\[::1\]):\d{2,5}/') {
+          $form.Text = if ($target -match '^http://(localhost|127\.0\.0\.1|\[::1\])') {
+            'TikTok Clipper - Painel (dentro do app)'
+          } else {
+            'TikTok Clipper - TikTok (dentro do app)'
+          }
+          if ($web.CoreWebView2) { $web.CoreWebView2.Navigate($target) }
+          $lblUrl.Text = $target
+        }
+      } catch {}
+    })
+    $navTimer.Start()
+
+    # Agente de publicacao na sessao logada: roda na propria janela do app
+    # (painel ou TikTok), sem abrir outra janela nem tela de login.
+    Initialize-PublishSessionAgent -Form $form -Web $web -LblUrl $lblUrl -Root $root -ReturnUrl $Url
+
     $web.add_CoreWebView2InitializationCompleted({
       param($sender, $e)
       try {
@@ -167,17 +215,17 @@ if ($webviewDll) {
             $btnForward.Enabled = $web.CoreWebView2.CanGoForward
           } catch {}
         })
-        $web.CoreWebView2.Navigate($Url)
+        # Nao sobrescreve a navegacao iniciada pelo agente de publicacao.
+        if (-not $script:paJob) { $web.CoreWebView2.Navigate($Url) }
       } catch {
         $lblUrl.Text = "Erro ao navegar: $($_.Exception.Message)"
       }
     })
     $form.Add_Shown({
       try {
-        # Pasta de dados explicita: a pasta padrao do WebView2 causa E_ACCESSDENIED neste PC.
-        # Cada instancia (TikTok vs painel local) usa um perfil proprio para nao travar.
-        $profileName = if ($Url -match '^http://(localhost|127\.0\.0\.1|\[::1\])') { 'WebView2Data-Painel' } else { 'WebView2Data' }
-        $userData = Join-Path $env:LOCALAPPDATA ("TikTokClipper\{0}" -f $profileName)
+        # Perfil unico do app: contem a sessao ja logada do TikTok.
+        # Painel e TikTok compartilham este perfil para nao pedir login de novo.
+        $userData = Join-Path $env:LOCALAPPDATA 'TikTokClipper\WebView2Data-Painel'
         New-Item -ItemType Directory -Force -Path $userData | Out-Null
         $webviewEnv = [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::CreateAsync($null, $userData, $null).GetAwaiter().GetResult()
         # Nao bloquear a thread de UI: o evento CoreWebView2InitializationCompleted
