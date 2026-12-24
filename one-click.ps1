@@ -5,8 +5,8 @@
   [string]$Mode = 'both',
   [int]$ClipSeconds = 20,
   [int]$MaxClips = 0,
-  [ValidateSet('pad','crop')]
-  [string]$Fit = 'pad',
+  [ValidateSet('blur','pad','crop')]
+  [string]$Fit = '',
   [string]$SourceLang = 'auto',
   [string]$SubtitleLangs = 'pt,en,es',
   [string]$BurnLang = 'pt',
@@ -27,6 +27,13 @@ function Resolve-Ffmpeg {
   if (Test-Path $winget) { return $winget }
   return $null
 }
+
+function Write-Utf8NoBom {
+  param([string]$Path, [string]$Text)
+  [System.IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+if (-not $Fit) { $Fit = if ($config.fit) { [string]$config.fit } else { 'blur' } }
 
 function Open-TikTokUploadWindow {
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -51,7 +58,8 @@ if ($LASTEXITCODE -ne 0) { throw "Falha ao gerar cortes inteligentes." }
 
 if (-not $NoSubtitles) {
   Write-Host "=== ETAPA 2/5: Legendas/traducoes/hashtags (automatico) ===" -ForegroundColor Cyan
-  $capArgs = @((Join-Path $root 'tools_make_pack.py'),'--project-dir',$projectDir,'--source-lang',$SourceLang,'--targets',$SubtitleLangs,'--model','small','--burn-lang',$BurnLang,'--keywords',$config.defaultKeywords)
+  $capArgs = @((Join-Path $root 'tools_make_pack.py'),'--project-dir',$projectDir,'--source-lang',$SourceLang,'--targets',$SubtitleLangs,'--model','small','--burn-lang',$BurnLang)
+  if ($config.defaultKeywords) { $capArgs += @('--keywords', [string]$config.defaultKeywords) }
   if ($NoBurn) { $capArgs += '--no-burn' }
   & $python @capArgs
   if ($LASTEXITCODE -ne 0) { Write-Host "Aviso: legendas falharam. Rode setup.bat e tente de novo." -ForegroundColor Yellow }
@@ -93,10 +101,10 @@ if (Test-Path $manifestPath) {
     }
   } catch {}
 }
-if ($caption -notmatch '#') { $caption = $caption.Trim() + "`n`n#fyp #viral #tiktok #app" }
-$caption | Set-Content -Encoding UTF8 (Join-Path $projectDir 'caption.txt')
+if ($caption -notmatch '#') { $caption = $caption.Trim() + "`n`n#fyp #foryou #viral" }
+Write-Utf8NoBom (Join-Path $projectDir 'caption.txt') ($caption.Trim() + "`n")
 $tags = ($caption | Select-String -Pattern '#\w+' -AllMatches).Matches.Value | Select-Object -Unique
-if ($tags) { ($tags -join ' ') | Set-Content -Encoding UTF8 (Join-Path $projectDir 'hashtags.txt') } else { "#fyp #viral #tiktok" | Set-Content -Encoding UTF8 (Join-Path $projectDir 'hashtags.txt') }
+if ($tags) { Write-Utf8NoBom (Join-Path $projectDir 'hashtags.txt') (($tags -join ' ') + "`n") } else { Write-Utf8NoBom (Join-Path $projectDir 'hashtags.txt') "#fyp #foryou #viral`n" }
 
 # Narração neural natural SINCRONIZADA por cena/trecho (voz feminina).
 # Cada fala é gerada e posicionada no timestamp exato do clipe, com ducking do áudio original.
@@ -110,7 +118,13 @@ if ($config.narration -and $config.narration.enabled -and -not $NoNarration) {
   & $python (Join-Path $root 'tools_narrate_sync.py') --project-dir $projectDir --voice $voice --original-volume $origVol 2>&1 | ForEach-Object { Write-Host $_ }
   $ErrorActionPreference = $oldEap
   $narrationSync = (Test-Path (Join-Path $projectDir 'narration-sync.json'))
-  if (-not $narrationSync) { Write-Host 'Aviso: narração sincronizada não gerada nesta execução.' -ForegroundColor Yellow }
+  if ($narrationSync) {
+    # Reescreve caption.txt/hashtags.txt com o texto FINAL da narração (sem BOM, sem corte de palavra)
+    $finalizer = Join-Path $root 'tools_finalize_pack.py'
+    if (Test-Path $finalizer) {
+      & $python $finalizer --project-dir $projectDir --language $BurnLang 2>&1 | ForEach-Object { Write-Host $_ }
+    }
+  } else { Write-Host 'Aviso: narração sincronizada não gerada nesta execução.' -ForegroundColor Yellow }
 }
 
 Write-Host "=== ETAPA 4/5: Projeto final ===" -ForegroundColor Cyan
@@ -137,7 +151,7 @@ $meta = [ordered]@{
   plan='clips-plan.json'; subtitlesManifest=if(Test-Path $manifestPath){'subtitles-manifest.json'}else{$null}
   status='ready'; note='Conteudo proprio/autorizado. Publique com sua autorizacao.'
 }
-$meta | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 (Join-Path $projectDir 'project.json')
+Write-Utf8NoBom (Join-Path $projectDir 'project.json') (($meta | ConvertTo-Json -Depth 8) + "`n")
 
 $didPublish=$false
 if(-not $NoPublish -and ($Publish -or $config.publish.enabled)){

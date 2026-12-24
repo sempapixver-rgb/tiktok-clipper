@@ -56,12 +56,18 @@ def extract_frames(ffmpeg: str, video: Path, frames_dir: Path, interval: float) 
     return items
 
 
-def transcribe(video: Path, out_dir: Path, model_size: str = "small", beam_size: int = 1):
+PT_PROMPT = (
+    'Portugu\u00eas do Brasil. Fala natural em v\u00eddeo: casa, fam\u00edlia, filho, '
+    'pol\u00edcia, cadeia, sandu\u00edche, cigarro, inadequado, bullying, historinha.'
+)
+
+def transcribe(video: Path, out_dir: Path, model_size: str = "small", beam_size: int = 5):
     from faster_whisper import WhisperModel
 
     model = WhisperModel(model_size, device="cpu", compute_type="int8")
     segments, info = model.transcribe(
-        str(video), language="pt", beam_size=beam_size, vad_filter=True, word_timestamps=False
+        str(video), language="pt", beam_size=beam_size, vad_filter=False,
+        initial_prompt=PT_PROMPT, condition_on_previous_text=True, word_timestamps=False,
     )
     segs = []
     for seg in segments:
@@ -118,14 +124,12 @@ def build_documents(segs: list, frames: list, out_dir: Path, video: Path) -> Non
         f"Vídeo: {video.name}",
         "",
     ]
-    prev_frame = -1
     for s in segs:
         mid = (s["start"] + s["end"]) / 2
         near = min(frames, key=lambda f: abs(f["time"] - mid)) if frames else None
-        idx = near["index"] if near else -1
-        if idx != prev_frame and near:
+        # Um timestamp por fala: mantem a sincronia fina mesmo quando a cena nao muda
+        if near:
             nar.append(f"[{fmt_ts(s['start'])} | cena {Path(near['path']).name}]")
-            prev_frame = idx
         nar.append(s["text"])
         nar.append("")
     if not segs:
@@ -140,7 +144,7 @@ def main() -> None:
     p.add_argument("--out-dir", required=True)
     p.add_argument("--interval", type=float, default=3.0)
     p.add_argument("--model", default="small")
-    p.add_argument("--beam-size", type=int, default=1)
+    p.add_argument("--beam-size", type=int, default=5)
     p.add_argument("--skip-frames", action="store_true")
     args = p.parse_args()
 

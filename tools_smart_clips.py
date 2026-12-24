@@ -57,7 +57,7 @@ def transcribe(audio_path, model_name='small', language=None, device='auto', com
     segments=[]
     detected = language
     if backend=='faster':
-        segs, info = model.transcribe(str(audio_path), language=language, vad_filter=True)
+        segs, info = model.transcribe(str(audio_path), language=language, beam_size=5, vad_filter=True)
         detected = info.language or language or 'pt'
         for s in segs:
             t=(s.text or '').strip()
@@ -172,15 +172,31 @@ def make_sequential_parts(total_duration, clip_seconds, max_clips):
 def ensure_dir(p): Path(p).mkdir(parents=True, exist_ok=True)
 
 def render_clip(ffmpeg, inp, outp, start, duration, width, height, fit, text=None, fontfile=None):
-    if fit=='crop':
+    filter_complex = None
+    if fit=='blur':
+        # Preenche 9:16 com fundo desfocado + imagem nitida centralizada (sem barras pretas).
+        filter_complex = (
+            f"[0:v]split=2[bg][fg];"
+            f"[bg]scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height},gblur=sigma=28,eq=brightness=-0.12[bg2];"
+            f"[fg]scale={width}:{height}:force_original_aspect_ratio=decrease[fg2];"
+            f"[bg2][fg2]overlay=(W-w)/2:(H-h)/2,setsar=1[v]"
+        )
+        vf = None
+    elif fit=='crop':
         vf = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1"
     else:
         vf = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black,setsar=1"
-    if text:
+    if text and vf is not None:
         safe = text.replace('\\','\\\\').replace("'", "\\'").replace(':','\\:').replace('%','\\%').replace('\n',' ')
         fontfile = (fontfile or 'C\\:/Windows/Fonts/arial.ttf')
         vf = vf + f",drawtext=fontfile='{fontfile}':text='{safe[:80]}':fontcolor=white:fontsize=52:borderw=3:bordercolor=black:x=(w-text_w)/2:y=h-180"
-    cmd=[ffmpeg,'-y','-ss',str(start),'-i',str(inp),'-t',str(duration),'-vf',vf,'-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-b:a','160k','-movflags','+faststart',str(outp)]
+    cmd=[ffmpeg,'-y','-ss',str(start),'-i',str(inp),'-t',str(duration)]
+    if filter_complex:
+        cmd += ['-filter_complex',filter_complex,'-map','[v]','-map','0:a']
+    else:
+        cmd += ['-vf',vf]
+    cmd += ['-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','160k','-movflags','+faststart',str(outp)]
     return run(cmd)
 
 def main():
@@ -190,7 +206,7 @@ def main():
     ap.add_argument('--clip-seconds', type=int, default=20)
     ap.add_argument('--max-clips', type=int, default=0)
     ap.add_argument('--mode', choices=['smart','parts','both'], default='both')
-    ap.add_argument('--fit', choices=['pad','crop'], default='pad')
+    ap.add_argument('--fit', choices=['blur','pad','crop'], default='blur')
     ap.add_argument('--width', type=int, default=1080)
     ap.add_argument('--height', type=int, default=1920)
     ap.add_argument('--source-lang', default='auto')

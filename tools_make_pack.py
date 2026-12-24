@@ -39,12 +39,21 @@ def load_model(model_name, device, compute_type):
     model = whisper.load_model(model_name)
     return ('whisper', model)
 
+PT_PROMPT = (
+    'Portugu\u00eas do Brasil. Fala natural em v\u00eddeo: casa, fam\u00edlia, filho, '
+    'pol\u00edcia, cadeia, sandu\u00edche, cigarro, inadequado, bullying, historinha.'
+)
+
 def transcribe(audio_path, model_name, language, device, compute_type):
     backend, model = load_model(model_name, device, compute_type)
     segments_out = []
     detected = language
     if backend == 'faster':
-        segs, info = model.transcribe(audio_path, language=language, vad_filter=True)
+        kwargs = {'language': language, 'beam_size': 5, 'vad_filter': True}
+        if (detected or 'pt').lower().startswith('pt'):
+            kwargs['initial_prompt'] = PT_PROMPT
+            kwargs['condition_on_previous_text'] = False
+        segs, info = model.transcribe(audio_path, **kwargs)
         detected = info.language or language or 'pt'
         for s in segs:
             txt = (s.text or '').strip()
@@ -97,13 +106,49 @@ def translate_segments(segments, target, source):
 def burn_subtitles(ffmpeg, inp, srt_path, outp, font='Arial'):
     # Windows ffmpeg subtitle filter needs escaped path
     srt = str(Path(srt_path).resolve()).replace('\\','/').replace(':','\\:')
-    vf = f"subtitles='{srt}':force_style='FontName={font},FontSize=18,Outline=2,Shadow=1,MarginV=40'"
-    cmd = [ffmpeg,'-y','-i',str(inp),'-vf',vf,'-c:v','libx264','-preset','veryfast','-crf','23','-c:a','copy','-movflags','+faststart',str(outp)]
+    # libass escala MarginV/FontSize de SRT por ~6.67x (PlayRes padrao 288 -> 1920)
+    # FontSize=15 + MarginV=68 => legenda em ~48%..78% da altura, fora da UI do TikTok
+    vf = f"subtitles='{srt}':force_style='FontName={font},FontSize=15,Outline=3,Shadow=1,Alignment=2,MarginV=68'"
+    cmd = [ffmpeg,'-y','-i',str(inp),'-vf',vf,'-c:v','libx264','-preset','veryfast','-crf','20','-c:a','copy','-movflags','+faststart',str(outp)]
     return run(cmd)
+
+STOPWORDS = {
+    'a','o','as','os','um','uma','uns','umas','de','do','da','dos','das','em','no','na','nos','nas',
+    'que','com','para','pra','por','pro','pelo','pela','se','só','so','mais','mas','e','é','e','não',
+    'nao','você','voce','vocês','voces','meu','minha','meus','minhas','seu','sua','eu','tu','ele','ela',
+    'isso','isto','aquilo','esse','essa','este','esta','vou','tem','tá','ta','bom','viu','entendeu',
+    'entender','aqui','ali','já','ja','saberem','novo','diga','olha','video','vídeo','isso','como',
+    'the','and','for','you','this','that','with','not','are','was','have','from','what','your',
+}
+
+def hashtags_from_text(text, keywords='', lang='pt'):
+    import re
+    tags = []
+    if keywords:
+        for p in keywords.replace('#','').split(','):
+            p = ''.join(ch for ch in p.strip().lower() if ch.isalnum())
+            if p and f'#{p}' not in tags:
+                tags.append('#' + p)
+    words = re.findall(r"[A-Za-zÀ-ÿ]{4,}", text.lower())
+    counts = {}
+    for w in words:
+        if w in STOPWORDS:
+            continue
+        counts[w] = counts.get(w, 0) + 1
+    for w, _ in sorted(counts.items(), key=lambda x: (-x[1], -len(x[0]))):
+        tag = '#' + ''.join(ch for ch in w if ch.isalnum())
+        if tag not in tags:
+            tags.append(tag)
+        if len(tags) >= 4:
+            break
+    base = {'pt': '#fyp #foryou #viral', 'en': '#fyp #foryou #viral', 'es': '#fyp #parati #viral'}
+    return ' '.join(tags + base.get(lang[:2], base['pt']).split())
 
 def make_caption(text, lang, keywords=''):
     clean = ' '.join(text.split())
-    clean = clean[:180].strip()
+    if len(clean) > 180:
+        cut = clean[:180].rsplit(' ', 1)[0].rstrip(',.;:!?')
+        clean = cut + '\u2026'
     if not clean:
         clean = 'Confira este vídeo!' if lang.startswith('pt') else 'Check this out!'
     hooks = {
@@ -113,16 +158,8 @@ def make_caption(text, lang, keywords=''):
     }
     hook = hooks.get(lang[:2], hooks['en'])[0]
     base = f"{hook} {clean}".strip()
-    tags = {
-        'pt': '#fyp #foryou #viral #dicas #app',
-        'en': '#fyp #foryou #viral #tips #app',
-        'es': '#fyp #parati #viral #tips #app',
-    }
-    kw = ''
-    if keywords:
-        parts = [p.strip() for p in keywords.replace('#','').split(',') if p.strip()]
-        kw = ' '.join('#'+p.replace(' ','') for p in parts[:5])
-    return (base + "\n\n" + (kw + ' ' if kw else '') + tags.get(lang[:2], tags['en'])).strip()
+    tags = hashtags_from_text(clean, keywords, lang)
+    return (base + "\n\n" + tags).strip()
 
 def main():
     ap = argparse.ArgumentParser()

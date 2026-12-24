@@ -1,4 +1,4 @@
-﻿{
+{
   "outputDir": "./exports",
   "recordingsDir": "./recordings",
   "videoSourceFolder": "C:/Users/GOOLD BEER/Desktop/Videos TikTok",
@@ -8,15 +8,15 @@
   "framerate": 30,
   "clipSeconds": 20,
   "maxClips": 0,
-  "fit": "pad",
+  "fit": "blur",
   "fontFile": "C\\:/Windows/Fonts/arial.ttf",
   "sourceLanguage": "auto",
   "subtitleLanguages": ["pt", "en", "es"],
   "burnSubtitles": true,
   "subtitleBurnLanguage": "pt",
   "generateMetadata": true,
-  "defaultKeywords": "meu app, dica, novidade",
-  "defaultHashtags": "#fyp #tiktok #app",
+  "defaultKeywords": "",
+  "defaultHashtags": "#fyp #foryou #viral",
   "narration": {
     "enabled": true,
     "engine": "edge-tts",

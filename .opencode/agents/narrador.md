@@ -110,16 +110,17 @@ Crie `.\narration.md` com um roteiro **trecho a trecho**, sempre com timing. Mod
 
 Regras do roteiro:
 
-- A soma das durações deve fechar com a duração do clipe/vídeo (ajuste o último trecho).
+- **O roteiro deve caber no tempo do clipe em ritmo natural**: no máximo ~10–11 caracteres por segundo de vídeo (ex.: ~200–220 caracteres em 20 s), deixando ~0,3 s de respiro no fim. Se a transcrição for maior, **enxugue**: remova repetições/ecos ("inadequado?", "senhor cigarro?" repetido), conectivos e frases que não agregam; preserve o sentido e a ordem.
 - Use frases curtas e naturais em pt-BR, ritmo de aproximadamente 2 a 2,5 palavras por segundo.
 - Comece com um gancho nos primeiros 2 segundos; depois explique, mostre e feche com CTA apenas se o usuário tiver pedido.
-- A narração deve descrever/complementar o que está na tela — não repita cego o SRT se a imagem corrigir a fala.
+- A narração deve descrever/complementar o que está na tela — não repita cego o SRT se a imagem corrigir a fala; corrija erros óbvios de ASR (ex.: "não tensando" → "não tem sanduíche").
+- Alinhe o início de cada bloco a um corte de cena real quando possível (`tools_narrate_sync.py` detecta os cortes e faz o snap automaticamente).
 - Não inclua emojis, hashtags nem marcações Markdown no texto que será falado.
 - Marque incertezas com `[confirmar: ...]` e nunca transforme inferência em afirmação.
 
 ## 5. Sintetizar com edge-tts
 
-**Fluxo padrão do app (sincronizado por cena):** `one-click.ps1` usa `tools_narrate_sync.py --project-dir <pacote>`, que lê o `narration.md` com `Início | Fim | Narração pt-BR sugerida` (ou marcadores `[timestamp | cena ...]`), sintetiza cada trecho com `pt-BR-FranciscaNeural`, posiciona cada fala no timestamp da cena sem sobreposição e grava `narration-sync.json`. Não misture um único MP3 do segundo 0 em todos os clipes: isso gera narração fora de sincronia.
+**Fluxo padrão do app (sincronizado por cena):** `one-click.ps1` usa `tools_narrate_sync.py --project-dir <pacote>`, que lê o `narration.md` com `Início | Fim | Narração pt-BR sugerida` (ou marcadores `[timestamp | cena ...]`), sintetiza cada trecho com `pt-BR-FranciscaNeural`, alinha os inícios aos cortes de cena detectados, posiciona cada fala sem sobreposição, **re-queima a legenda exatamente nos tempos finais da narração** (`<clipe>.sync.pt.srt`) e grava `narration-sync.json` (com `warnings` se algum trecho não couber). `tools_finalize_pack.py` consolida o texto falado em `caption.txt` (UTF-8 sem BOM, sem corte de palavra, hashtags do conteúdo). Não misture um único MP3 do segundo 0 em todos os clipes: isso gera narração fora de sincronia.
 
 Para síntese avulsa de um texto único, crie `.\narration.txt` apenas com o texto falado, uma frase por linha, em UTF-8, na ordem do `narration.md`. Depois sintetize com a voz neural feminina:
 
@@ -144,7 +145,7 @@ Se a narração ficar mais longa que o clipe, **encurte o texto** e gere novamen
 
 ## 6. Mixar no vídeo (FFmpeg)
 
-Para clipes do app, use `tools_narrate_sync.py` (etapa 3.5 de `one-click.ps1`): ele preserva a legenda queimada, faz ducking do áudio original (`config.json → narration.originalVolume`, padrão `0.08`) e posiciona cada fala no seu timestamp, sem eco nem sobreposição.
+Para clipes do app, use `tools_narrate_sync.py` (etapa 3.5 de `one-click.ps1`): ele parte do clipe base sem legenda antiga, faz ducking do áudio original (`config.json → narration.originalVolume`, padrão `0.08`), posiciona cada fala no seu timestamp sem eco nem sobreposição e queima uma única legenda sincronizada (`Alignment=2`, `FontSize=15`, `MarginV=68`, zona segura acima da UI do TikTok). Se houver `warnings` em `narration-sync.json`, encurte `narration.md` e reexecute `tools_narrate_sync.py` + `tools_finalize_pack.py`.
 
 Para um único clipe avulso, com áudio original preservado sob a narração:
 
